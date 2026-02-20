@@ -1,0 +1,2005 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WildCare AI — Animal Health & Identification</title>
+    <meta name="description"
+        content="Offline AI-powered animal species identification and health risk awareness system for rural communities, rescuers, and pet owners.">
+    <meta name="theme-color" content="#1a2e1a">
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@700;800;900&family=Inter:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0/dist/mobilenet.min.js"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier@1.2.4/dist/knn-classifier.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { heading: ['Poppins', 'sans-serif'], body: ['Inter', 'sans-serif'] },
+                    colors: {
+                        forest: '#1a2e1a', earth: '#5c3d2e', amber: { 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706' },
+                        bark: '#3d2b1f', leaf: '#2d5a27', mist: '#e8f5e9'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Light Mode Overrides */
+        body.light-mode {
+            background-color: #e8f5e9;
+            color: #1a2e1a;
+        }
+
+        body.light-mode .glass {
+            background: rgba(255, 255, 255, 0.7);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+
+        body.light-mode .glass-amber {
+            background: rgba(245, 158, 11, 0.15);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        body.light-mode .hero-bg,
+        body.light-mode .section-bg {
+            background: linear-gradient(135deg, #e8f5e9 0%, #dcf0e1 100%);
+        }
+
+        body.light-mode #particles-container .particle {
+            background: #2d5a27;
+        }
+
+        body.light-mode .text-white\/50,
+        body.light-mode .text-white\/40,
+        body.light-mode .text-white\/70 {
+            color: rgba(26, 46, 26, 0.7);
+        }
+
+        h1,
+        h2,
+        h3,
+        h4 {
+            font-family: 'Poppins', sans-serif;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1a2e1a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #f59e0b;
+            border-radius: 2px;
+        }
+
+        body {
+            background: #0d1f0d;
+            color: #e8f5e9;
+            overflow-x: hidden;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-amber {
+            background: rgba(245, 158, 11, 0.08);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+
+        .hero-bg {
+            background: radial-gradient(ellipse at 20% 50%, rgba(45, 90, 39, 0.4) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 50%, rgba(93, 61, 46, 0.3) 0%, transparent 60%),
+                #0d1f0d;
+        }
+
+        .section-reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .section-reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .accordion-body {
+            display: none;
+        }
+
+        .accordion-body.open {
+            display: block;
+        }
+
+        .symptom-btn.selected {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: #f59e0b;
+            color: #fbbf24;
+        }
+
+        .nav-link {
+            position: relative;
+        }
+
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: #f59e0b;
+            transition: width 0.3s;
+        }
+
+        .nav-link:hover::after {
+            width: 100%;
+        }
+
+        .pulse-ring {
+            animation: pulse-ring 2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.8);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1.3);
+                opacity: 0;
+            }
+        }
+
+        .float {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-12px);
+            }
+        }
+
+        .shimmer {
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255,
+                        0.03) 100%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+
+        @keyframes shimmer {
+            0% {
+                background-position: -200% 0;
+            }
+
+            100% {
+                background-position: 200% 0;
+            }
+        }
+
+        .glow {
+            box-shadow: 0 0 40px rgba(245, 158, 11, 0.25);
+        }
+
+        .text-gradient {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b, #ea580c);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .risk-low {
+            border-color: #22c55e;
+            color: #22c55e;
+        }
+
+        .risk-medium {
+            border-color: #f59e0b;
+            color: #f59e0b;
+        }
+
+        .risk-high {
+            border-color: #f97316;
+            color: #f97316;
+        }
+
+        .risk-critical {
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        /* Mobile Nav Logic — Unifying with Tailwind utility classes */
+        .mobile-nav {
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        .drop-active {
+            border-color: #f59e0b !important;
+            background: rgba(245, 158, 11, 0.05) !important;
+        }
+
+        .profile-tab.active {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: rgba(245, 158, 11, 0.5);
+            color: #fbbf24;
+        }
+
+        @keyframes scanMove {
+            0% {
+                top: 0%;
+                opacity: 0;
+            }
+
+            10% {
+                opacity: 1;
+            }
+
+            90% {
+                opacity: 1;
+            }
+
+            100% {
+                top: 100%;
+                opacity: 0;
+            }
+        }
+
+        .scan-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(to right, transparent, #fbbf24, transparent);
+            box-shadow: 0 0 15px #fbbf24;
+            z-index: 20;
+            animation: scanMove 2s linear infinite;
+            display: none;
+        }
+
+        .scanning .scan-line {
+            display: block;
+        }
+
+        /* Particles System */
+        #particles-container {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            background: #fbbf24;
+            border-radius: 50%;
+            opacity: 0.3;
+            filter: blur(1px);
+            animation: floatParticle var(--duration) linear infinite;
+        }
+
+        @keyframes floatParticle {
+            0% {
+                transform: translateY(110vh) translateX(0);
+                opacity: 0;
+            }
+
+            10% {
+                opacity: 0.3;
+            }
+
+            90% {
+                opacity: 0.3;
+            }
+
+            100% {
+                transform: translateY(-10vh) translateX(var(--drift));
+                opacity: 0;
+            }
+        }
+
+        .history-card {
+            min-width: 140px;
+            scroll-snap-align: start;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+    <div id="particles-container"></div>
+
+    <!-- App Loader -->
+    <div id="app-loader" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0d1f0d]">
+        <div class="relative">
+            <div class="w-24 h-24 border-4 border-amber-500/20 rounded-full"></div>
+            <div
+                class="absolute inset-0 w-24 h-24 border-4 border-transparent border-t-amber-500 rounded-full animate-spin">
+            </div>
+            <div class="absolute inset-0 flex items-center justify-center text-4xl">🐾</div>
+        </div>
+        <h1 class="mt-6 text-2xl font-heading font-bold">WildCare AI</h1>
+        <p id="loader-status" class="text-sm opacity-50 mt-2">Loading Neural Engine...</p>
+        <div class="mt-4 w-48 h-1 bg-white/10 rounded-full overflow-hidden">
+            <div id="loader-bar" class="h-1 bg-amber-500 rounded-full transition-all duration-500" style="width:10%">
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-6 right-6 z-[90] flex flex-col gap-3 max-w-xs w-full"></div>
+
+    <!-- Install Banner -->
+    <div id="install-banner"
+        class="hidden fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-50 glass-amber px-6 py-4 rounded-2xl flex items-center gap-4 shadow-2xl max-w-sm w-[90vw]">
+        <span class="text-2xl">📲</span>
+        <div class="flex-1">
+            <p class="font-bold text-sm">Install WildCare AI</p>
+            <p class="text-xs opacity-60">Use offline, anytime</p>
+        </div>
+        <button id="install-btn"
+            class="bg-amber-500 text-forest px-4 py-2 rounded-xl text-xs font-bold">Install</button>
+        <button id="dismiss-install" class="opacity-40 hover:opacity-100"><i data-lucide="x"
+                class="w-4 h-4"></i></button>
+    </div>
+
+    <!-- Sticky Navbar -->
+    <nav id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300">
+        <div class="max-w-7xl mx-auto px-4 md:px-8 py-4 flex items-center justify-between">
+            <a href="#home" class="flex items-center gap-3 group">
+                <div
+                    class="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center text-forest font-black text-lg shadow-lg shadow-amber-500/30 group-hover:scale-110 transition-transform">
+                    🐾</div>
+                <div>
+                    <span class="font-heading font-black text-lg block leading-none">WildCare AI</span>
+                    <span class="text-[10px] opacity-40 font-medium tracking-wider uppercase">Identify. Understand.
+                        Protect.</span>
+                </div>
+            </a>
+            <div class="hidden md:flex items-center gap-8">
+                <a href="#identify"
+                    class="nav-link text-sm font-medium opacity-70 hover:opacity-100 transition-opacity">Identify</a>
+                <a href="#health"
+                    class="nav-link text-sm font-medium opacity-70 hover:opacity-100 transition-opacity">Health
+                    Check</a>
+                <a href="#safety"
+                    class="nav-link text-sm font-medium opacity-70 hover:opacity-100 transition-opacity">Safety</a>
+                <a href="#encyclopedia"
+                    class="nav-link text-sm font-medium opacity-70 hover:opacity-100 transition-opacity">Encyclopedia</a>
+                <a href="#contacts"
+                    class="nav-link text-sm font-medium opacity-70 hover:opacity-100 transition-opacity">Experts</a>
+            </div>
+            <div class="flex items-center gap-3">
+                <button id="lang-toggle"
+                    class="glass px-2.5 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider hover:bg-white/10 transition-colors"
+                    aria-label="Toggle language">EN</button>
+                <button id="theme-toggle"
+                    class="glass w-10 h-10 rounded-xl flex items-center justify-center hover:bg-white/10 transition-colors"
+                    aria-label="Toggle theme">
+                    <i id="theme-icon" data-lucide="sun" class="w-5 h-5"></i>
+                </button>
+                <button onclick="document.getElementById('identify').scrollIntoView({behavior:'smooth'})"
+                    class="hidden md:flex items-center gap-2 bg-amber-500 text-forest px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-amber-500/30 hover:scale-105 transition-transform">
+                    <i data-lucide="scan-line" class="w-4 h-4"></i> Scan Animal
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Mobile Bottom Nav -->
+    <nav
+        class="mobile-nav fixed bottom-0 left-0 right-0 z-50 glass border-t border-white/5 px-2 py-3 flex flex-row justify-around items-center md:hidden">
+        <a href="#home" class="flex flex-col items-center gap-1 opacity-70 hover:opacity-100"><i data-lucide="home"
+                class="w-5 h-5"></i><span class="text-[10px]">Home</span></a>
+        <a href="#identify" class="flex flex-col items-center gap-1 opacity-70 hover:opacity-100"><i
+                data-lucide="scan-line" class="w-5 h-5 text-amber-500"></i><span
+                class="text-[10px] text-amber-500">Scan</span></a>
+        <a href="#health" class="flex flex-col items-center gap-1 opacity-70 hover:opacity-100"><i
+                data-lucide="activity" class="w-5 h-5"></i><span class="text-[10px]">Health</span></a>
+        <a href="#encyclopedia" class="flex flex-col items-center gap-1 opacity-70 hover:opacity-100"><i
+                data-lucide="book-open" class="w-5 h-5"></i><span class="text-[10px]">Animals</span></a>
+        <a href="#contacts" class="flex flex-col items-center gap-1 opacity-70 hover:opacity-100"><i data-lucide="phone"
+                class="w-5 h-5"></i><span class="text-[10px]">Help</span></a>
+    </nav>
+
+    <main class="pb-20 md:pb-0">
+
+        <!-- HERO SECTION -->
+        <section id="home" class="hero-bg min-h-screen flex items-center relative overflow-hidden pt-20">
+            <div class="absolute inset-0 overflow-hidden">
+                <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-green-600/5 rounded-full blur-3xl"></div>
+                <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-amber-500/8 rounded-full blur-3xl"></div>
+            </div>
+            <div class="max-w-7xl mx-auto px-4 md:px-8 py-24 grid lg:grid-cols-2 gap-16 items-center relative z-10">
+                <div>
+                    <div
+                        class="inline-flex items-center gap-2 glass px-4 py-2 rounded-full text-xs font-bold text-amber-500 mb-8">
+                        <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                        AI Neural Engine Active · Offline Ready
+                    </div>
+                    <h1 class="text-5xl md:text-7xl font-heading font-black leading-tight mb-6">
+                        Identify.<br>
+                        <span class="text-gradient">Understand.</span><br>
+                        Protect.
+                    </h1>
+                    <p class="text-lg md:text-xl opacity-60 leading-relaxed mb-10 max-w-lg">
+                        AI-powered animal identification and health risk awareness for rural communities, pet owners,
+                        NGO workers, and forest guards. No internet required.
+                    </p>
+                    <div class="flex flex-wrap gap-4">
+                        <button onclick="document.getElementById('identify').scrollIntoView({behavior:'smooth'})"
+                            class="flex items-center gap-3 bg-amber-500 hover:bg-amber-400 text-forest px-8 py-4 rounded-2xl font-bold text-base shadow-2xl shadow-amber-500/30 hover:scale-105 transition-all">
+                            <i data-lucide="camera" class="w-5 h-5"></i> Start Identification
+                        </button>
+                        <button onclick="document.getElementById('health').scrollIntoView({behavior:'smooth'})"
+                            class="flex items-center gap-3 glass hover:bg-white/10 px-8 py-4 rounded-2xl font-bold text-base transition-all">
+                            <i data-lucide="activity" class="w-5 h-5"></i> Check Symptoms
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap gap-8 mt-12">
+                        <div>
+                            <p class="text-2xl font-black">100+</p>
+                            <p class="text-xs opacity-40 uppercase font-bold">Elite Database</p>
+                        </div>
+                        <div class="w-px bg-white/10"></div>
+                        <div>
+                            <p class="text-2xl font-black">100%</p>
+                            <p class="text-xs opacity-40 uppercase font-bold">Offline Capable</p>
+                        </div>
+                        <div class="w-px bg-white/10"></div>
+                        <div>
+                            <p class="text-2xl font-black">7</p>
+                            <p class="text-xs opacity-40 uppercase font-bold">Core Modules</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex justify-center">
+                    <div class="relative">
+                        <div
+                            class="w-72 h-72 md:w-96 md:h-96 rounded-[40px] glass-amber flex items-center justify-center float">
+                            <span class="text-[160px] md:text-[200px] select-none">🐘</span>
+                        </div>
+                        <div
+                            class="absolute -top-4 -right-4 glass px-4 py-2 rounded-xl text-sm font-bold animate-bounce">
+                            <span class="text-green-400">●</span> AI Ready
+                        </div>
+                        <div class="absolute -bottom-4 -left-4 glass px-4 py-2 rounded-xl text-xs font-bold">
+                            <i data-lucide="wifi-off" class="w-3 h-3 inline"></i> Works Offline
+                        </div>
+                        <div
+                            class="absolute top-1/2 -right-8 glass px-3 py-2 rounded-xl text-xs font-bold text-amber-500">
+                            <i data-lucide="shield-check" class="w-3 h-3 inline"></i> Safe
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="absolute bottom-0 left-0 right-0">
+                <svg viewBox="0 0 1440 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M0 40C240 80 480 0 720 40C960 80 1200 0 1440 40V80H0V40Z" fill="#0d1f0d" />
+                </svg>
+            </div>
+        </section>
+
+        <!-- MODULE: SCAN HISTORY (ELITE FEATURE) -->
+        <section id="history-section" class="hidden py-12 px-4 border-b border-white/5 relative z-20">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="font-heading font-black text-xl flex items-center gap-2">
+                        <i data-lucide="history" class="w-5 h-5 text-amber-500"></i> Recent Encounters
+                    </h3>
+                    <button id="clear-history-btn"
+                        class="text-[11px] font-black uppercase tracking-widest text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-400 px-3 py-1.5 rounded-lg transition-all hover:bg-red-500/10">
+                        🗑️ Clear History
+                    </button>
+                </div>
+                <div id="history-list" class="flex gap-4 overflow-x-auto pb-4 no-scrollbar scroll-smooth">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 1: IDENTIFY / UPLOAD -->
+        <section id="identify" class="py-24 px-4 section-reveal">
+            <div class="max-w-7xl mx-auto">
+                <div class="text-center mb-16">
+                    <div
+                        class="inline-block bg-amber-500/10 text-amber-500 text-xs font-black uppercase tracking-widest px-4 py-2 rounded-full mb-4">
+                        Module 1</div>
+                    <h2 class="text-3xl md:text-5xl font-heading font-black mb-4">AI Species Identification</h2>
+                    <p class="opacity-60 max-w-2xl mx-auto">Upload or capture an animal image. Our TensorFlow.js
+                        MobileNet engine classifies the species directly in your browser — no internet, no API key, zero
+                        data shared.</p>
+                </div>
+
+                <div class="grid lg:grid-cols-2 gap-12 items-start">
+                    <!-- Upload Panel -->
+                    <div id="upload-panel" class="space-y-6">
+                        <!-- Drop Zone -->
+                        <div id="drop-zone"
+                            class="glass rounded-3xl p-12 border-2 border-dashed border-white/10 text-center cursor-pointer hover:border-amber-500/50 hover:bg-amber-500/3 transition-all duration-300 group"
+                            role="button" aria-label="Upload animal image">
+                            <div
+                                class="w-24 h-24 bg-amber-500/10 rounded-3xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                                <i data-lucide="image-up" class="w-12 h-12 text-amber-500"></i>
+                            </div>
+                            <h3 class="font-bold text-xl mb-2">Drop Image Here</h3>
+                            <p class="opacity-50 text-sm mb-6">PNG, JPG, WEBP supported · Max 10MB</p>
+                            <button id="upload-btn"
+                                class="bg-amber-500 hover:bg-amber-400 text-forest px-8 py-3 rounded-xl font-bold text-sm shadow-lg shadow-amber-500/20 transition-all hover:scale-105">
+                                Choose from Gallery
+                            </button>
+                            <input type="file" id="file-input" accept="image/*">
+                        </div>
+
+                        <!-- Camera Capture -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <button id="camera-btn"
+                                class="glass p-6 rounded-2xl hover:bg-white/10 transition-all group text-center border border-white/5 hover:border-amber-500/30">
+                                <i data-lucide="video"
+                                    class="w-8 h-8 text-amber-500 mx-auto mb-3 group-hover:scale-110 transition-transform"></i>
+                                <p class="font-bold text-sm">Use Camera</p>
+                                <p class="text-xs opacity-40 mt-1">Live capture</p>
+                            </button>
+                            <button id="location-btn"
+                                class="glass p-6 rounded-2xl hover:bg-white/10 transition-all group text-center border border-white/5 hover:border-blue-500/30">
+                                <i data-lucide="map-pin"
+                                    class="w-8 h-8 text-blue-400 mx-auto mb-3 group-hover:scale-110 transition-transform"></i>
+                                <p class="font-bold text-sm">Add Location</p>
+                                <p id="location-status" class="text-xs opacity-40 mt-1">GPS not captured</p>
+                            </button>
+                        </div>
+
+                        <!-- Camera Viewfinder -->
+                        <div id="camera-viewfinder" class="hidden glass rounded-3xl overflow-hidden">
+                            <video id="camera-feed" class="active w-full rounded-3xl" autoplay playsinline></video>
+                            <div class="p-4 flex gap-4">
+                                <button id="capture-btn"
+                                    class="flex-1 bg-amber-500 text-forest py-3 rounded-xl font-bold">📸
+                                    Capture</button>
+                                <button id="stop-camera-btn"
+                                    class="glass px-6 py-3 rounded-xl font-bold hover:bg-white/10">Cancel</button>
+                            </div>
+                        </div>
+
+                        <!-- How it works -->
+                        <div class="glass rounded-2xl p-6 border border-white/5">
+                            <h4 class="font-bold mb-4 flex items-center gap-2"><i data-lucide="info"
+                                    class="w-4 h-4 text-amber-500"></i> How AI Identification Works</h4>
+                            <ol class="space-y-3 text-sm opacity-70">
+                                <li class="flex gap-3"><span
+                                        class="w-6 h-6 bg-amber-500/20 text-amber-500 rounded-full flex items-center justify-center text-xs font-black flex-shrink-0">1</span>Upload
+                                    or capture an animal photo</li>
+                                <li class="flex gap-3"><span
+                                        class="w-6 h-6 bg-amber-500/20 text-amber-500 rounded-full flex items-center justify-center text-xs font-black flex-shrink-0">2</span>MobileNet
+                                    processes pixels locally in your browser</li>
+                                <li class="flex gap-3"><span
+                                        class="w-6 h-6 bg-amber-500/20 text-amber-500 rounded-full flex items-center justify-center text-xs font-black flex-shrink-0">3</span>Species
+                                    matched against 1000+ category database</li>
+                                <li class="flex gap-3"><span
+                                        class="w-6 h-6 bg-amber-500/20 text-amber-500 rounded-full flex items-center justify-center text-xs font-black flex-shrink-0">4</span>Full
+                                    profile with health & safety details displayed</li>
+                            </ol>
+                        </div>
+                    </div>
+
+                    <!-- Result Panel -->
+                    <div id="result-panel">
+                        <!-- Placeholder -->
+                        <div id="result-placeholder"
+                            class="glass rounded-3xl p-16 text-center border-2 border-dashed border-white/5">
+                            <div class="text-8xl mb-6 opacity-20">🔍</div>
+                            <p class="font-bold opacity-40">Results appear here</p>
+                            <p class="text-xs opacity-20 mt-2">Upload an image to begin</p>
+                        </div>
+
+                        <!-- Analysis Loading -->
+                        <div id="result-loading" class="hidden glass rounded-3xl p-12 text-center">
+                            <div class="relative w-24 h-24 mx-auto mb-8">
+                                <div class="absolute inset-0 border-4 border-amber-500/20 rounded-full"></div>
+                                <div
+                                    class="absolute inset-0 border-4 border-transparent border-t-amber-500 rounded-full animate-spin">
+                                </div>
+                                <div class="absolute inset-0 flex items-center justify-center text-3xl">🧠</div>
+                            </div>
+                            <h3 class="font-bold text-xl mb-2">Analyzing Species...</h3>
+                            <p id="analysis-step" class="text-sm opacity-50">Preprocessing image pixels</p>
+                            <div class="mt-6 w-full bg-white/5 rounded-full h-2 overflow-hidden">
+                                <div id="analysis-bar" class="h-2 bg-amber-500 rounded-full transition-all duration-500"
+                                    style="width:0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Result Card -->
+                        <div id="result-card" class="hidden space-y-6">
+                            <div class="glass rounded-3xl overflow-hidden">
+                                <div class="relative group overflow-hidden">
+                                    <img id="preview-img" src="" alt="Uploaded animal" class="w-full h-64 object-cover">
+                                    <div class="scan-line"></div>
+                                    <div
+                                        class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent">
+                                    </div>
+                                    <div id="gps-badge"
+                                        class="hidden absolute top-4 right-4 glass px-3 py-1 rounded-full text-xs flex items-center gap-1">
+                                        <i data-lucide="map-pin" class="w-3 h-3 text-green-400"></i>
+                                        <span id="gps-text">—</span>
+                                    </div>
+                                    <div class="absolute bottom-4 left-4 right-4">
+                                        <span id="result-emoji" class="text-5xl block mb-2">🐾</span>
+                                        <div class="flex items-end justify-between">
+                                            <div>
+                                                <span id="result-category-badge"
+                                                    class="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/30 text-amber-500">Wild</span>
+                                                <h3 id="result-species"
+                                                    class="text-3xl font-heading font-black text-white">—</h3>
+                                                <p id="result-scientific" class="text-xs text-white/50 italic">—</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="p-6 space-y-4">
+                                    <div>
+                                        <div class="flex justify-between text-xs font-bold mb-2">
+                                            <span class="opacity-50">Confidence Score</span>
+                                            <span id="confidence-pct" class="text-amber-500">0%</span>
+                                        </div>
+                                        <div class="h-3 bg-white/5 rounded-full overflow-hidden">
+                                            <div id="confidence-bar"
+                                                class="h-3 bg-gradient-to-r from-amber-600 to-amber-400 rounded-full transition-all duration-1000"
+                                                style="width:0%"></div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Alt predictions -->
+                                    <div id="alt-predictions" class="space-y-2"></div>
+
+                                    <div class="flex gap-3 pt-2">
+                                        <button id="view-profile-btn"
+                                            class="flex-1 bg-amber-500 text-forest py-3 rounded-xl font-bold text-sm hover:scale-[1.02] transition-transform shadow-lg shadow-amber-500/20">
+                                            View Full Profile
+                                        </button>
+                                        <button id="export-btn"
+                                            class="glass p-3 rounded-xl hover:bg-white/10 transition-colors"
+                                            title="Export as PNG">
+                                            <i data-lucide="download" class="w-5 h-5"></i>
+                                        </button>
+                                        <button id="teach-ai-btn"
+                                            class="glass p-3 rounded-xl hover:bg-white/10 transition-colors"
+                                            title="Teach AI Custom Species">
+                                            <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                                        </button>
+                                        <button id="share-btn"
+                                            class="glass p-3 rounded-xl hover:bg-white/10 transition-colors"
+                                            title="Share">
+                                            <i data-lucide="share-2" class="w-5 h-5"></i>
+                                        </button>
+                                        <button id="retry-btn"
+                                            class="glass p-3 rounded-xl hover:bg-white/10 transition-colors"
+                                            title="Retry">
+                                            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ANIMAL PROFILE OVERLAY (Module 3) -->
+        <div id="profile-overlay"
+            class="fixed inset-0 z-[70] hidden overflow-y-auto bg-black/95 backdrop-blur-2xl pt-20 pb-24 px-4 transition-all">
+            <div class="max-w-5xl mx-auto relative">
+                <button id="close-profile-btn"
+                    class="fixed top-24 right-6 z-[80] glass p-3 rounded-full hover:bg-white/10 transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+                <div id="profile-content"><!-- Injected by JS --></div>
+            </div>
+        </div>
+
+        <!-- MODULE 4: HEALTH AWARENESS -->
+        <section id="health" class="py-24 px-4 bg-[#0b1b0b] section-reveal">
+            <div class="max-w-7xl mx-auto">
+                <div class="text-center mb-16">
+                    <div
+                        class="inline-block bg-red-500/10 text-red-400 text-xs font-black uppercase tracking-widest px-4 py-2 rounded-full mb-4">
+                        Module 4</div>
+                    <h2 class="text-3xl md:text-5xl font-heading font-black mb-4">Health Risk Awareness</h2>
+                    <p class="opacity-60 max-w-2xl mx-auto">Select visible symptoms. Our rule-based engine
+                        cross-references animal category and symptoms to assess potential health risks and provide
+                        actionable guidance.</p>
+                </div>
+
+                <div class="grid lg:grid-cols-12 gap-12">
+                    <div class="lg:col-span-7 space-y-8">
+                        <div class="glass rounded-3xl p-8 border border-white/5">
+                            <h3 class="font-bold text-lg mb-2 flex items-center gap-2">
+                                <i data-lucide="stethoscope" class="w-5 h-5 text-amber-500"></i>
+                                Select Visible Symptoms
+                            </h3>
+                            <p class="text-xs opacity-40 mb-6">Tap all symptoms you can see. More symptoms = more
+                                precise analysis.</p>
+                            <div id="symptom-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                                <!-- Injected by JS -->
+                            </div>
+                            <div class="mt-8 flex flex-col sm:flex-row gap-4">
+                                <button id="analyze-btn" disabled
+                                    class="flex-1 bg-amber-600 hover:bg-amber-500 text-white py-4 rounded-2xl font-bold text-base transition-all disabled:opacity-30 disabled:cursor-not-allowed shadow-xl shadow-amber-600/20 flex items-center justify-center gap-2">
+                                    <i data-lucide="brain-circuit" class="w-5 h-5"></i> Analyze Health Risk
+                                </button>
+                                <button id="clear-symptoms-btn"
+                                    class="glass px-6 py-4 rounded-2xl font-bold text-sm hover:bg-white/10 transition-colors">
+                                    Clear All
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5">
+                        <div id="health-placeholder"
+                            class="glass rounded-3xl p-12 text-center border-2 border-dashed border-white/5 h-full flex flex-col items-center justify-center opacity-40">
+                            <div class="text-7xl mb-4">🩺</div>
+                            <p class="font-bold">Select symptoms above</p>
+                            <p class="text-xs mt-2">Analysis results will appear here</p>
+                        </div>
+                        <div id="health-results" class="hidden glass rounded-3xl p-8 space-y-6 border border-white/5">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 5: SAFETY & MANAGEMENT -->
+        <section id="safety" class="py-24 px-4 section-reveal">
+            <div class="max-w-7xl mx-auto">
+                <div class="text-center mb-16">
+                    <div
+                        class="inline-block bg-orange-500/10 text-orange-400 text-xs font-black uppercase tracking-widest px-4 py-2 rounded-full mb-4">
+                        Module 5</div>
+                    <h2 class="text-3xl md:text-5xl font-heading font-black mb-4">Safety & Management</h2>
+                    <p class="opacity-60 max-w-2xl mx-auto">Step-by-step protocols for safely approaching, handling, and
+                        providing first aid to animals in distress.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 md:gap-8 mb-12">
+                    <!-- Card 1 -->
+                    <div
+                        class="glass rounded-3xl p-8 border-l-4 border-amber-500 hover:scale-[1.02] transition-transform">
+                        <div class="w-14 h-14 bg-amber-500/10 rounded-2xl flex items-center justify-center mb-6"><i
+                                data-lucide="ruler" class="w-7 h-7 text-amber-500"></i></div>
+                        <h3 class="font-bold text-xl mb-4">Safe Distance Guidelines</h3>
+                        <ul class="space-y-3 text-sm opacity-70">
+                            <li class="flex gap-2"><i data-lucide="chevron-right"
+                                    class="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0"></i>Large mammals (elephant,
+                                bear): stay 100m+ away</li>
+                            <li class="flex gap-2"><i data-lucide="chevron-right"
+                                    class="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0"></i>Medium wild animals
+                                (leopard, wolf): 50m minimum</li>
+                            <li class="flex gap-2"><i data-lucide="chevron-right"
+                                    class="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0"></i>Stray dogs or monkeys:
+                                maintain 10-15m</li>
+                            <li class="flex gap-2"><i data-lucide="chevron-right"
+                                    class="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0"></i>Never corner an animal —
+                                always leave an escape route</li>
+                            <li class="flex gap-2"><i data-lucide="chevron-right"
+                                    class="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0"></i>Avoid direct eye contact
+                                with primates and canines</li>
+                        </ul>
+                    </div>
+
+                    <!-- Card 2 -->
+                    <div
+                        class="glass rounded-3xl p-8 border-l-4 border-green-500 hover:scale-[1.02] transition-transform">
+                        <div class="w-14 h-14 bg-green-500/10 rounded-2xl flex items-center justify-center mb-6"><i
+                                data-lucide="heart-pulse" class="w-7 h-7 text-green-500"></i></div>
+                        <h3 class="font-bold text-xl mb-4">Temporary First Aid</h3>
+                        <ol class="space-y-3 text-sm opacity-70 list-decimal pl-4">
+                            <li>Keep the animal in a quiet, dark, ventilated container (small animals)</li>
+                            <li>Do NOT offer human food, milk, or sweets</li>
+                            <li>Offer clean water only if safe to approach</li>
+                            <li>For wounds: apply clean cloth with gentle pressure (only if tame)</li>
+                            <li>Do not attempt to splint fractures without vet guidance</li>
+                            <li>Call wildlife rescue before attempting to move large animals</li>
+                        </ol>
+                    </div>
+
+                    <!-- Card 3 -->
+                    <div
+                        class="glass rounded-3xl p-8 border-l-4 border-blue-500 hover:scale-[1.02] transition-transform">
+                        <div class="w-14 h-14 bg-blue-500/10 rounded-2xl flex items-center justify-center mb-6"><i
+                                data-lucide="footprints" class="w-7 h-7 text-blue-400"></i></div>
+                        <h3 class="font-bold text-xl mb-4">Approach Protocols</h3>
+                        <ul class="space-y-3 text-sm opacity-70">
+                            <li class="flex gap-2"><i data-lucide="check"
+                                    class="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0"></i>Approach slowly from the
+                                side, never from the front</li>
+                            <li class="flex gap-2"><i data-lucide="check"
+                                    class="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0"></i>Speak softly; avoid sudden
+                                movements or loud noises</li>
+                            <li class="flex gap-2"><i data-lucide="check"
+                                    class="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0"></i>Crouch down to appear less
+                                threatening</li>
+                            <li class="flex gap-2"><i data-lucide="check"
+                                    class="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0"></i>Watch for stress signals:
+                                growling, hissing, pinned ears</li>
+                            <li class="flex gap-2"><i data-lucide="check"
+                                    class="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0"></i>Always wear gloves when
+                                touching unknown animals</li>
+                        </ul>
+                    </div>
+
+                    <!-- Card 4 -->
+                    <div
+                        class="glass rounded-3xl p-8 border-l-4 border-red-500 hover:scale-[1.02] transition-transform">
+                        <div class="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center mb-6"><i
+                                data-lucide="ban" class="w-7 h-7 text-red-500"></i></div>
+                        <h3 class="font-bold text-xl mb-4 text-red-400">What NOT To Do</h3>
+                        <ul class="space-y-3 text-sm opacity-90">
+                            <li class="flex gap-2 text-red-300"><i data-lucide="x"
+                                    class="w-4 h-4 mt-0.5 flex-shrink-0"></i>Never handle with bare hands — always use
+                                gloves</li>
+                            <li class="flex gap-2 text-red-400"><i data-lucide="x"
+                                    class="w-4 h-4 mt-0.5 flex-shrink-0"></i>Never give cow's milk, bread, or human food
+                                to wildlife</li>
+                            <li class="flex gap-2 text-red-400"><i data-lucide="x"
+                                    class="w-4 h-4 mt-0.5 flex-shrink-0"></i>Don't try to "rescue" baby animals unless
+                                parent is absent 24h+</li>
+                            <li class="flex gap-2 text-red-400"><i data-lucide="x"
+                                    class="w-4 h-4 mt-0.5 flex-shrink-0"></i>Do not attempt to treat snake bites
+                                yourself — call 112</li>
+                            <li class="flex gap-2 text-red-400"><i data-lucide="x"
+                                    class="w-4 h-4 mt-0.5 flex-shrink-0"></i>Never pull a trapped animal without expert
+                                guidance</li>
+                        </ul>
+                    </div>
+
+                    <!-- Card 5 -->
+                    <div
+                        class="glass rounded-3xl p-8 border-l-4 border-purple-500 hover:scale-[1.02] transition-transform">
+                        <div class="w-14 h-14 bg-purple-500/10 rounded-2xl flex items-center justify-center mb-6"><i
+                                data-lucide="siren" class="w-7 h-7 text-purple-400"></i></div>
+                        <h3 class="font-bold text-xl mb-4">When to Call a Vet</h3>
+                        <ul class="space-y-3 text-sm opacity-70">
+                            <li class="flex gap-2"><i data-lucide="alert-triangle"
+                                    class="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0"></i>Animal is unconscious or
+                                unresponsive</li>
+                            <li class="flex gap-2"><i data-lucide="alert-triangle"
+                                    class="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0"></i>Visible broken bones or
+                                deep wounds</li>
+                            <li class="flex gap-2"><i data-lucide="alert-triangle"
+                                    class="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0"></i>Seizures or convulsions
+                                occurring</li>
+                            <li class="flex gap-2"><i data-lucide="alert-triangle"
+                                    class="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0"></i>Suspected poisoning or
+                                toxin ingestion</li>
+                            <li class="flex gap-2"><i data-lucide="alert-triangle"
+                                    class="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0"></i>Bite wound on a human —
+                                seek hospital immediately</li>
+                        </ul>
+                    </div>
+
+                    <!-- Card 6: Zoonotic Warning -->
+                    <div
+                        class="glass-amber rounded-3xl p-8 border-l-4 border-amber-500 hover:scale-[1.02] transition-transform">
+                        <div class="w-14 h-14 bg-amber-500/10 rounded-2xl flex items-center justify-center mb-6"><i
+                                data-lucide="biohazard" class="w-7 h-7 text-amber-500"></i></div>
+                        <h3 class="font-bold text-xl mb-4 text-amber-400">Zoonotic Disease Risk</h3>
+                        <p class="text-sm opacity-70 mb-4">Diseases that can spread from animals to humans:</p>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div class="bg-white/5 px-3 py-2 rounded-lg font-bold">🐕 Rabies</div>
+                            <div class="bg-white/5 px-3 py-2 rounded-lg font-bold">🐀 Leptospirosis</div>
+                            <div class="bg-white/5 px-3 py-2 rounded-lg font-bold">🐦 Bird Flu</div>
+                            <div class="bg-white/5 px-3 py-2 rounded-lg font-bold">🐮 Brucellosis</div>
+                            <div class="bg-white/5 px-3 py-2 rounded-lg font-bold">🐈 Toxoplasmosis</div>
+                            <div class="bg-white/5 px-3 py-2 rounded-lg font-bold">🦟 Scrub Typhus</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ANIMAL ENCYCLOPEDIA -->
+        <section id="encyclopedia" class="py-24 px-4 bg-[#0b1b0b] section-reveal">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-16">
+                    <div>
+                        <div
+                            class="inline-block bg-green-500/10 text-green-400 text-xs font-black uppercase tracking-widest px-4 py-2 rounded-full mb-4">
+                            Module 3</div>
+                        <h2 class="text-3xl md:text-5xl font-heading font-black mb-4">Animal Encyclopedia</h2>
+                        <p class="opacity-60 max-w-xl">Browse & explore 1000+ species. Full biological profiles with
+                            diet, habitat, behavior, and safety data.</p>
+                    </div>
+                    <div class="flex gap-3 flex-wrap">
+                        <button data-filter="all"
+                            class="enc-filter-btn bg-amber-500 text-forest px-4 py-2 rounded-xl text-xs font-black">All</button>
+                        <button data-filter="Domestic"
+                            class="enc-filter-btn glass px-4 py-2 rounded-xl text-xs font-bold hover:bg-white/10 transition-colors">Domestic</button>
+                        <button data-filter="Wild"
+                            class="enc-filter-btn glass px-4 py-2 rounded-xl text-xs font-bold hover:bg-white/10 transition-colors">Wild</button>
+                        <button data-filter="Bird"
+                            class="enc-filter-btn glass px-4 py-2 rounded-xl text-xs font-bold hover:bg-white/10 transition-colors">Birds</button>
+                        <button data-filter="Reptile"
+                            class="enc-filter-btn glass px-4 py-2 rounded-xl text-xs font-bold hover:bg-white/10 transition-colors">Reptiles</button>
+                    </div>
+                </div>
+                <div class="relative mb-8">
+                    <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 opacity-40"></i>
+                    <input id="enc-search" type="text" placeholder="Search species, scientific name or habitat..."
+                        class="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 focus:border-amber-500/50 outline-none transition-all">
+                </div>
+                <div id="enc-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-10">
+                    <!-- Injected by JS -->
+                </div>
+                <div class="text-center">
+                    <button id="enc-load-more"
+                        class="glass px-8 py-3 rounded-xl font-bold hover:bg-white/10 transition-colors">Load 20
+                        More</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 6: EXPERT CONTACTS -->
+        <section id="contacts" class="py-24 px-4 section-reveal">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-16">
+                    <div>
+                        <div
+                            class="inline-block bg-blue-500/10 text-blue-400 text-xs font-black uppercase tracking-widest px-4 py-2 rounded-full mb-4">
+                            Module 6</div>
+                        <h2 class="text-3xl md:text-5xl font-heading font-black mb-4">Contact Experts</h2>
+                        <p class="opacity-60 max-w-xl">Verified animal rescue NGOs, government helplines, and veterinary
+                            emergency contacts across India.</p>
+                    </div>
+                    <div class="relative w-full lg:w-80">
+                        <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 opacity-40"></i>
+                        <input id="contact-search" type="text" placeholder="Search by name or type..."
+                            class="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 focus:border-amber-500/50 outline-none transition-all">
+                    </div>
+                </div>
+
+                <div id="contact-grid" class="grid md:grid-cols-2 xl:grid-cols-3 gap-6 mb-12"><!-- Injected --></div>
+
+                <div
+                    class="glass rounded-3xl p-8 flex flex-col md:flex-row items-center justify-between gap-6 border border-amber-500/10">
+                    <div class="flex items-center gap-5">
+                        <div
+                            class="w-16 h-16 bg-amber-500/10 rounded-2xl flex items-center justify-center flex-shrink-0">
+                            <i data-lucide="map-pin" class="w-8 h-8 text-amber-500"></i>
+                        </div>
+                        <div>
+                            <p class="font-bold text-lg">Find Local Veterinary Clinics</p>
+                            <p id="geo-status-text" class="text-sm opacity-50">Allow location access to find nearby
+                                clinics.</p>
+                        </div>
+                    </div>
+                    <a id="maps-link" href="https://www.google.com/maps/search/veterinary+clinic+near+me"
+                        target="_blank" rel="noopener"
+                        class="bg-amber-500 text-forest px-8 py-4 rounded-xl font-bold text-sm shadow-xl shadow-amber-500/20 hover:scale-105 transition-all whitespace-nowrap">
+                        Open on Google Maps
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- AWARENESS TIPS CAROUSEL -->
+        <section class="py-20 px-4 bg-[#0b1b0b] section-reveal">
+            <div class="max-w-4xl mx-auto">
+                <div class="glass rounded-[40px] p-10 md:p-16 relative overflow-hidden text-center">
+                    <div class="absolute top-6 right-6 text-xs font-bold opacity-30 uppercase tracking-widest">Awareness
+                        Tips</div>
+                    <div id="tip-icon" class="text-7xl mb-6 transition-all duration-500">💡</div>
+                    <p id="tip-text"
+                        class="text-xl md:text-2xl font-heading font-bold leading-relaxed opacity-90 transition-all duration-500">
+                        Never handle wild animals with bare hands — always use thick gloves.</p>
+                    <div class="flex justify-center gap-2 mt-10" id="tip-dots"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 7: DISCLAIMER -->
+        <section id="disclaimer" class="py-20 px-4 section-reveal">
+            <div class="max-w-4xl mx-auto glass rounded-3xl p-10 border border-amber-500/10">
+                <div class="flex items-start gap-6">
+                    <div class="w-14 h-14 bg-amber-500/10 rounded-2xl flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="shield-alert" class="w-7 h-7 text-amber-500"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-heading font-bold text-xl mb-3">Module 7: Disclaimer</h3>
+                        <div class="space-y-3 text-sm opacity-70 leading-relaxed">
+                            <p>This system provides <strong class="text-amber-400">approximate AI-based
+                                    guidance</strong> and does <strong class="text-red-400">not replace professional
+                                    veterinary diagnosis or medical advice</strong>.</p>
+                            <p>Species identification is performed using TensorFlow.js MobileNet — a general-purpose
+                                image classifier. Results may not be 100% accurate for all species, subspecies, or in
+                                poor lighting conditions.</p>
+                            <p>Health risk information is based on rule-based logic and publicly available general
+                                veterinary guidance. Always consult a licensed veterinarian for diagnosis and treatment.
+                            </p>
+                            <p>For wildlife emergencies, contact your local Forest Department or Wildlife SOS
+                                immediately. Do not attempt self-rescue of dangerous animals.</p>
+                            <p class="text-amber-500 font-bold">Emergency: Call 1926 (India Wildlife Helpline) or 112
+                                (Emergency Services)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FOOTER -->
+        <footer class="py-12 px-4 border-t border-white/5">
+            <div class="max-w-7xl mx-auto">
+                <div class="grid md:grid-cols-4 gap-8 mb-12">
+                    <div class="md:col-span-2">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div
+                                class="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center text-forest font-black text-lg">
+                                🐾</div>
+                            <span class="font-heading font-black text-xl">WildCare AI</span>
+                        </div>
+                        <p class="text-sm opacity-50 max-w-sm leading-relaxed">Offline AI-powered animal health
+                            awareness for rural communities, NGO workers, and pet owners. No API. No internet required
+                            after first load.</p>
+                        <div class="flex gap-3 mt-6">
+                            <div class="glass px-3 py-1 rounded-lg text-xs font-bold text-green-400"><i
+                                    data-lucide="wifi-off" class="w-3 h-3 inline mr-1"></i>Offline Ready</div>
+                            <div class="glass px-3 py-1 rounded-lg text-xs font-bold text-amber-400">v3.0</div>
+                            <div class="glass px-3 py-1 rounded-lg text-xs font-bold text-blue-400">TF.js MobileNet
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="font-bold mb-4 text-sm uppercase tracking-wider opacity-40">Modules</h4>
+                        <ul class="space-y-2 text-sm opacity-60">
+                            <li><a href="#identify" class="hover:text-amber-500 transition-colors">AI Identification</a>
+                            </li>
+                            <li><a href="#health" class="hover:text-amber-500 transition-colors">Health Awareness</a>
+                            </li>
+                            <li><a href="#safety" class="hover:text-amber-500 transition-colors">Safety Protocols</a>
+                            </li>
+                            <li><a href="#encyclopedia" class="hover:text-amber-500 transition-colors">Encyclopedia</a>
+                            </li>
+                            <li><a href="#contacts" class="hover:text-amber-500 transition-colors">Expert Contacts</a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="font-bold mb-4 text-sm uppercase tracking-wider opacity-40">Target Users</h4>
+                        <ul class="space-y-2 text-sm opacity-60">
+                            <li>🌾 Rural Villagers</li>
+                            <li>🐾 Animal Rescuers</li>
+                            <li>🏥 NGO Workers</li>
+                            <li>🐕 Pet Owners</li>
+                            <li>🌲 Forest Guards</li>
+                        </ul>
+                    </div>
+                </div>
+                <div
+                    class="border-t border-white/5 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs opacity-30">
+                    <p>© 2025 WildCare AI · Built for Animal Welfare & Rural Awareness</p>
+                    <p>Powered by TensorFlow.js · No backend · No API keys · Open Source</p>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        // =====================================================================
+        // WILDCARE AI v3.0 — COMPLETE DATA LAYER & APPLICATION LOGIC
+        // =====================================================================
+
+        // ---- SPECIES DATABASE ----
+        const SPECIES_DB = [
+            // --- MAMMALS ---
+            { id: 'dog', species: 'Dog', emoji: '🐕', category: 'Domestic', scientific_name: 'Canis lupus familiaris', lifespan: '10-13 years', diet: 'Omnivore', diet_detail: 'High protein meat mixed with vegetables. Avoid caffeine, chocolate, and onions which are toxic to canines.', habitat: 'Human settlements worldwide.', temperament: 'Loyal, Social, Alert', behavior: 'Highly social pack animals. Communicate via complex vocalizations and precise body language. Exhibit intense territorial protection.', ecosystem_role: 'Domestic helper and scavenger. In feral groups, they compete with local small predators.', conservation_status: 'LC', interesting_fact: 'Possess 300 million olfactory receptors.', danger_level: 1, zoonotic_risk: 'Rabies, Capnocytophaga', first_aid: 'Immediate 15m soap wash; seek PEP.' },
+            { id: 'cat', species: 'Cat', emoji: '🐈', category: 'Domestic', scientific_name: 'Felis catus', lifespan: '12-18 years', diet: 'Obligate Carnivore', diet_detail: 'Must consume taurine from meat. Hunt small rodents, birds, and insects. Commercial wet/dry food preferred.', habitat: 'Urban and rural structures.', temperament: 'Independent, Curious', behavior: 'Solitary hunters with dusk/dawn activity peaks. Highly territorial with complex scent-marking protocols.', ecosystem_role: 'Primary urban pest controller. Can significantly impact local songbird populations if outdoors.', conservation_status: 'LC', interesting_fact: 'Walk by moving both right legs then left.', danger_level: 1, zoonotic_risk: 'Toxoplasmosis, Bartonella', first_aid: 'Irrigate scratch, apply antiseptic.' },
+            { id: 'elephant', species: 'Elephant', emoji: '🐘', category: 'Wild', scientific_name: 'Elephas maximus', lifespan: '60-70 years', diet: 'Herbivore', diet_detail: 'Consume 150kg+ of vegetation daily. Eat grasses, bark, roots, and cultivated crops like banana and sugarcane.', habitat: 'Mixed forests and grasslands.', temperament: 'Intelligent, Social', behavior: 'Live in sophisticated matriarchal herds. Communicate across miles via infrasonic rumbles.', ecosystem_role: 'Ecological engineers; they create forest paths and water holes used by other species.', conservation_status: 'EN', interesting_fact: 'Brain weighs 5kg; highly empathetic.', danger_level: 5, zoonotic_risk: 'Tuberculosis', first_aid: 'Retreat to heavy cover or climb high.' },
+            { id: 'tiger', species: 'Tiger', emoji: '🐅', category: 'Wild', scientific_name: 'Panthera tigris', lifespan: '10-15 years', diet: 'Carnivore', diet_detail: 'Hunt deer (Sambar, Chital), wild boar, and water buffalo. Can consume up to 40kg of meat in a single sitting.', habitat: 'Dense forests and mangrove swamps.', temperament: 'Solitary, Territorial', behavior: 'Stealthy ambush hunters. Patrolling and scent-marking massive territories spanning up to 100 sq km.', ecosystem_role: 'Apex predator; regulates herbivore populations to maintain forest health.', conservation_status: 'EN', interesting_fact: 'Stripes extend to their skin.', danger_level: 5, zoonotic_risk: 'Minimal', first_aid: 'Maintain eye contact, act large.' },
+            { id: 'lion', species: 'Lion', emoji: '🦁', category: 'Wild', scientific_name: 'Panthera leo', lifespan: '10-14 years', diet: 'Carnivore', diet_detail: 'Collaborative hunters. Target ungulates, zebras, and buffalo. Males require 7kg+ meat daily; females 5kg.', habitat: 'Open grasslands and scrub (Gir Forest).', temperament: 'Social, Courageous', behavior: 'The only social cat, living in complexes called Prides. Females do 90% of the hunting.', ecosystem_role: 'Apex predator; vital for preventing overgrazing by keeping herbivore numbers in check.', conservation_status: 'VU', interesting_fact: 'Can sleep for 20 hours a day.', danger_level: 5, zoonotic_risk: 'Feline HIV (non-human)', first_aid: 'Back away slowly; do not turn tail.' },
+            { id: 'leopard', species: 'Leopard', emoji: '🐆', category: 'Wild', scientific_name: 'Panthera pardus', lifespan: '12-17 years', diet: 'Carnivore', diet_detail: 'Extremely versatile hunters. Consume primates, rodents, birds, and small ungulates. Known for caching prey in trees to avoid scavengers.', habitat: 'Adaptable to mountains, forests, and even urban fringes.', temperament: 'Elusive, Opportunistic', behavior: 'Nocturnal and solitary. Exceptional climbers and swimmers. Rely on stealth and camouflage for survival.', ecosystem_role: 'Mesopredator; manages populations of smaller mammals and primates.', conservation_status: 'VU', interesting_fact: 'Can carry prey three times their own body weight up a tree.', danger_level: 5, zoonotic_risk: 'Minimal', first_aid: 'Act large, loud noises; do not turn back.' },
+            { id: 'wolf', species: 'Wolf', emoji: '🐺', category: 'Wild', scientific_name: 'Canis lupus pallipes', lifespan: '6-8 years', diet: 'Carnivore', diet_detail: 'Pack-based hunters. Primary diet includes blackbuck, hares, and livestock in human-dominated landscapes.', habitat: 'Open plains and scrub forests of India.', temperament: 'Strategic, Social', behavior: 'Exhibit complex social hierarchies. Use vocalizations (howls) and scent-marking for communication and territory management.', ecosystem_role: 'Keystone predator; essential for maintaining healthy ecosystems by weeding out weak prey.', conservation_status: 'EN', interesting_fact: 'Indian wolves are smaller and more adapted to heat than timber wolves.', danger_level: 4, zoonotic_risk: 'Rabies, Echinococcosis', first_aid: 'Seek medical attention for bites immediately.' },
+            { id: 'bear', species: 'Sloth Bear', emoji: '🐻', category: 'Wild', scientific_name: 'Melursus ursinus', lifespan: '20-40 years', diet: 'Myrmecophagous', diet_detail: 'Specialized in ants and termites using their long snout and claws. Also consume honey, fruits, and flowers.', habitat: 'Dry and moist deciduous forests.', temperament: 'Inquisitive, Defensive', behavior: 'Typically solitary and nocturnal. Utilize vacuum-like suction to extract insects from deep within mounds.', ecosystem_role: 'Seed disperser and insect population regulator.', conservation_status: 'VU', interesting_fact: 'Lacks upper front teeth to facilitate insect suction.', danger_level: 4, zoonotic_risk: 'Roundworm (Baylisascaris)', first_aid: 'Lie flat, protect head and neck.' },
+            { id: 'fox', species: 'Fox', emoji: '🦊', category: 'Wild', scientific_name: 'Vulpes bengalensis', lifespan: '6-8 years', diet: 'Omnivore', diet_detail: 'Opportunistic. Eat rodents, birds, lizards, insects, and seasonal fruits (Ber, melons). Scavenge when needed.', habitat: 'Arid grasslands and agricultural fringes.', temperament: 'Shy, Cunning', behavior: 'Nocturnal and crepuscular. Form monogamous pairs and reside in complex underground dens.', ecosystem_role: 'Crucial for rodent control in agricultural landscapes.', conservation_status: 'LC', interesting_fact: 'Navigate using Earth\'s magnetic field.', danger_level: 2, zoonotic_risk: 'Rabies, Sarcoptic Mange', first_aid: 'Soap wash, seek clinical evaluation.' },
+            { id: 'monkey', species: 'Monkey', emoji: '🐒', category: 'Wild', scientific_name: 'Macaca mulatta', lifespan: '25-30 years', diet: 'Omnivore', diet_detail: 'Fruits, seeds, roots, insects, and frequently human-discarded food. Highly opportunistic and adaptable.', habitat: 'Forests, temples, and urban centers.', temperament: 'Bold, Intelligent', behavior: 'Live in large, matrilineal troops. Exhibit complex social politics and grooming rituals.', ecosystem_role: 'Primary seed disperser; helps regenerate forest structures.', conservation_status: 'LC', interesting_fact: 'Rh factor in humans was discovered in Rhesus macaques.', danger_level: 3, zoonotic_risk: 'Herpes B, Rabies, TB', first_aid: 'Irrigate for 15m; rush to ER.' },
+            { id: 'deer', species: 'Deer', emoji: '🦌', category: 'Wild', scientific_name: 'Cervus axis', lifespan: '8-14 years', diet: 'Herbivore', diet_detail: 'Graze on tender grasses and browse on young shoots and fruits. Often follow monkeys to eat dropped foliage.', habitat: 'Open deciduous forests and grasslands.', temperament: 'Alert, Skittish', behavior: 'Social, living in herds. Utilize complex alarm calls (barks) to signal predator presence.', ecosystem_role: 'Significant prey base for major predators (Tiger, Leopard, Dhole).', conservation_status: 'LC', interesting_fact: 'Keep their white spots throughout adulthood.', danger_level: 2, zoonotic_risk: 'Ticks/Lyme-like illness', first_aid: 'Avoid direct contact if found ill.' },
+            { id: 'cow', species: 'Cow', emoji: '🐄', category: 'Domestic', scientific_name: 'Bos taurus', lifespan: '15-20 years', diet: 'Herbivore', diet_detail: 'Primarily grasses and hay. Require complex microbial fermentation in a four-chambered stomach to digest cellulose.', habitat: 'Farms, pastures, and roadsides in India.', temperament: 'Gentle, Stoic', behavior: 'Social herd animals with strong maternal instincts. Communicate via various lowing sounds.', ecosystem_role: 'Primary livestock; provides milk and manure for fertilizer.', conservation_status: 'LC', interesting_fact: 'Can distinguish between colors and have 330-degree vision.', danger_level: 2, zoonotic_risk: 'Brucellosis, TB, Anthrax', first_aid: 'Avoid kicks; stay clear of head swing.' },
+            { id: 'horse', species: 'Horse', emoji: '🐎', category: 'Domestic', scientific_name: 'Equus ferus caballus', lifespan: '25-30 years', diet: 'Herbivore', diet_detail: 'High-fiber grasses and grains. Requires small, frequent meals due to sensitive digestive systems.', habitat: 'Domesticated across varied terrains.', temperament: 'Sensitive, Loyal', behavior: 'Strong flight instinct. Communicate through ears, tail, and subtle facial expressions.', ecosystem_role: 'Historical transport and companion; modern roles in sport and therapy.', conservation_status: 'LC', interesting_fact: 'Can sleep both standing up and lying down.', danger_level: 3, zoonotic_risk: 'Hendra virus (rare), Salmonella', first_aid: 'Treat kicks with cold packs.' },
+            { id: 'pig', species: 'Pig', emoji: '🐖', category: 'Domestic', scientific_name: 'Sus scrofa domesticus', lifespan: '15-20 years', diet: 'Omnivore', diet_detail: 'Consume roots, vegetables, grains, and even small animals. Efficient biological waste processors.', habitat: 'Farms and scrublands.', temperament: 'Intelligent, Stubborn', behavior: 'Highly social and vocal. Roll in mud to regulate body temperature and protect skin from UV/parasites.', ecosystem_role: 'Tillage through rooting; recycles organic matter into soil nutrient.', conservation_status: 'LC', interesting_fact: 'Cognitively superior to most dogs.', danger_level: 2, zoonotic_risk: 'Swine Flu (H1N1), Japanese Encephalitis', first_aid: 'Thoroughly wash and disinfect any bites.' },
+            { id: 'goat', species: 'Goat', emoji: '🐐', category: 'Domestic', scientific_name: 'Capra hircus', lifespan: '15-18 years', diet: 'Herbivore (Browser)', diet_detail: 'Prefer browsing on shrubs, bushes, and trees rather than grass. Known for their "Iron" stomachs.', habitat: 'Rocky hills and rural farmsteads.', temperament: 'Hardy, Playful', behavior: 'Innate climbing ability. Highly curious and socially cohesive within small herds.', ecosystem_role: 'Controls invasive weed growth; provides milk and fiber (Pashmina/Mohair).', conservation_status: 'LC', interesting_fact: 'Pupils are rectangular, giving a wide field of view.', danger_level: 1, zoonotic_risk: 'Q Fever, Brucellosis', first_aid: 'Use protective equipment when handling.' },
+            { id: 'rabbit', species: 'Rabbit', emoji: '🐇', category: 'Domestic/Wild', scientific_name: 'Lepus nigricollis', lifespan: '5-12 years', diet: 'Herbivore', diet_detail: 'High-fiber diet of grasses, herbs, and cruciferous vegetables. Practice coprophagy to maximize nutrient absorption.', habitat: 'Meadows and agricultural scrub.', temperament: 'Skittish, Timid', behavior: 'Live in social warrens or solitary scrapes. Rely on "thumping" to signal danger to others.', ecosystem_role: 'Important secondary consumer and prey species for raptors and foxes.', conservation_status: 'LC', interesting_fact: 'Ears can rotate 270 degrees to pinpoint sounds.', danger_level: 1, zoonotic_risk: 'Tularemia, Minimal Rabies risk', first_aid: 'Handle gently to prevent spinal injury.' },
+            { id: 'rhinoceros', species: 'Rhinoceros', emoji: '🦏', category: 'Wild', scientific_name: 'Rhinoceros unicornis', lifespan: '35-45 years', diet: 'Herbivore', diet_detail: 'Graze on tall grasses and aquatic plants. Use their prehensile upper lip to wrap around foliage. Require high mineral intake.', habitat: 'Alluvial grasslands and riverine forests (Kaziranga).', temperament: 'Solitary, Territorial', behavior: 'Live mostly solitary lives except for mothers and calves. Use "midden" communal dung heaps for chemical communication.', ecosystem_role: 'Landscape architect; prevents forest encroachment on grasslands through grazing.', conservation_status: 'VU', interesting_fact: 'Their horn is made of densely packed keratin, same as human hair.', danger_level: 5, zoonotic_risk: 'Minimal (Anthrax potential)', first_aid: 'Maintain 100m distance; climb strong trees.' },
+            { id: 'camel', species: 'Camel', emoji: '🐪', category: 'Domestic/Wild', scientific_name: 'Camelus dromedarius', lifespan: '40-50 years', diet: 'Herbivore', diet_detail: 'Specially adapted to eat thorny desert plants, salty vegetation, and dry grasses without injury.', habitat: 'Arid desert landscapes and scrublands.', temperament: 'Vocal, Resilient', behavior: 'Social animals that form groups led by a dominant male. Capable of surviving weeks without water by metabolizing hump fat.', ecosystem_role: 'Primary desert transport; maintains desert vegetation through low-impact browsing.', conservation_status: 'LC', interesting_fact: 'Third eyelid protects from sand; nostrils can close completely.', danger_level: 3, zoonotic_risk: 'MERS-CoV, Brucellosis', first_aid: 'Avoid contact with infectious secretions.' },
+            { id: 'giraffe', species: 'Giraffe', emoji: '🦒', category: 'Wild', scientific_name: 'Giraffa camelopardalis', lifespan: '20-25 years', diet: 'Herbivore', diet_detail: 'Browse on acacia leaves and high-altitude foliage unreachable by others. Long tongue (45cm) avoids thorns.', habitat: 'Savannah and open woodlands.', temperament: 'Peaceful, Reclusive', behavior: 'Fission-fusion social structure. Males engage in "necking" battles to establish dominance.', ecosystem_role: 'Prunes treetops, stimulating new growth in high canopies.', conservation_status: 'VU', interesting_fact: 'No two giraffes have the same coat pattern; spots act as thermal windows.', danger_level: 2, zoonotic_risk: 'Minimal', first_aid: 'Stay clear of powerful defensive kicks.' },
+            { id: 'zebra', species: 'Zebra', emoji: '🦓', category: 'Wild', scientific_name: 'Equus quagga', lifespan: '20-30 years', diet: 'Herbivore (Grazer)', diet_detail: 'Pioneer grazers; eat tough, low-nutrient grasses that specify the ground for higher-quality regrowth.', habitat: 'Open plains and mountain slopes.', temperament: 'Highly Wild, Defensive', behavior: 'Form harems or bachelor groups. Cooperate to defend against predators like lions and hyenas.', ecosystem_role: 'Key participants in the "Great Migration", balancing grassland productivity.', conservation_status: 'LC', interesting_fact: 'Black skin underneath their white and black striped fur.', danger_level: 3, zoonotic_risk: 'Minimal', first_aid: 'Treat as a dangerous wild equine bite/kick.' },
+            { id: 'gorilla', species: 'Gorilla', emoji: '🦍', category: 'Wild', scientific_name: 'Gorilla beringei', lifespan: '35-40 years', diet: 'Herbivore', diet_detail: 'Primarily bamboo shoots, fruits, and leafy celery. Consume up to 30kg of leafy matter daily.', habitat: 'Tropical rainforests and mountain cloud forests.', temperament: 'Gentle, Protective', behavior: 'Live in stable troops led by a Silverback male. Exhibit high emotional intelligence and tool use.', ecosystem_role: 'Crucial for seed dispersal and creating light gaps in dense forest canopies.', conservation_status: 'CR', interesting_fact: 'Have individual nose prints, like human fingerprints.', danger_level: 4, zoonotic_risk: 'Ebola, Respiratory infections', first_aid: 'Avoid direct eye contact; maintain 10m+.' },
+            { id: 'orangutan', species: 'Orangutan', emoji: '🦧', category: 'Wild', scientific_name: 'Pongo pygmaeus', lifespan: '30-45 years', diet: 'Frugivore', diet_detail: 'Over 60% of diet is wild fruit (Durian, Jackfruit). Also eat young leaves, bark, and honey.', habitat: 'Lowland tropical rainforests.', temperament: 'Slow, Observant', behavior: 'Primarily solitary and arboreal. Construct new nests every night in the high canopy.', ecosystem_role: 'Keystone seed disperser; the "Gardeners" of the rainforest.', conservation_status: 'CR', interesting_fact: 'Longest birth interval of any mammal (approx. 8 years).', danger_level: 3, zoonotic_risk: 'Hepatitis, Malaria potential', first_aid: 'Maintain distance; do not interact with pets.' },
+            { id: 'chimpanzee', species: 'Chimpanzee', emoji: '🐒', category: 'Wild', scientific_name: 'Pan troglodytes', lifespan: '40-50 years', diet: 'Omnivore', diet_detail: 'Mainly fruits and plants, but also hunt small monkeys and pigs for protein. Use medicinal plants.', habitat: 'Forests and woodlands.', temperament: 'Excitable, Dynamic', behavior: 'Live in large, complex multi-male multi-female communities. Famous for sophisticated tool manufacture.', ecosystem_role: 'Maintain forest diversity through selective foraging and seed dispersal.', conservation_status: 'EN', interesting_fact: 'Share approx 98.7% of human DNA; use laughter.', danger_level: 4, zoonotic_risk: 'Ebola, Respiratory viruses', first_aid: 'Maintain extreme distance; do not approach.' },
+            { id: 'squirrel', species: 'Squirrel', emoji: '🐿️', category: 'Wild', scientific_name: 'Funambulus palmarum', lifespan: '3-6 years', diet: 'Herbivore', diet_detail: 'Kernels, nuts, seeds, and fruits. Occasionally eat insects or bird eggs during protein scarcity.', habitat: 'Gardens, city parks, and light forests.', temperament: 'Quick, Nervous', behavior: 'Diurnal and highly active. Exhibit "scatter-hoarding" behavior by burying food in various locations.', ecosystem_role: 'Primary tree planter; forgotten seeds germinate into new trees.', conservation_status: 'LC', interesting_fact: 'Can fall from 30 meters without significant injury.', danger_level: 1, zoonotic_risk: 'Minimal (Sarcoptic Mange)', first_aid: 'Wash scratches with antiseptic.' },
+            { id: 'rat', species: 'Rat', emoji: '🐀', category: 'Wild/Domestic', scientific_name: 'Rattus norvegicus', lifespan: '2-3 years', diet: 'Omnivore', diet_detail: 'Extremely opportunistic. Scavenge human food waste, seeds, insects, and stored grains.', habitat: 'Human-dominated environments and fields.', temperament: 'Smart, Cautious', behavior: 'Highly social and nocturnal. Communicate using ultrasonic vocalizations and exhibit empathy.', ecosystem_role: 'Biological waste recycler and important prey for owls and hawks.', conservation_status: 'LC', interesting_fact: 'Can swim for three days and hold breath for 3 minutes.', danger_level: 2, zoonotic_risk: 'Leptospirosis, Plague, Salmonellosis', first_aid: 'Disinfect bite; seek clinical check.' },
+            { id: 'bat', species: 'Bat', emoji: '🦇', category: 'Wild', scientific_name: 'Chiroptera', lifespan: '10-30 years', diet: 'Insectivore/Frugivore', diet_detail: 'Most Indian bats eat insects (mosquitoes, moths). Fruit bats consume mango, guava, and nectar.', habitat: 'Caves, hollow trees, and old buildings.', temperament: 'Reclusive, Social', behavior: 'Live in large colonies. Use sophisticated echolocation to navigate and hunt in total darkness.', ecosystem_role: 'Vital for pest control and pollination (especially durian and agave).', conservation_status: 'LC to EN', interesting_fact: 'Can consume up to 1,200 mosquitoes in an hour.', danger_level: 3, zoonotic_risk: 'Rabies, Nipah virus, SARS-like viruses', first_aid: 'Do not handle; seek PEP if touched.' },
+            { id: 'dolphin', species: 'Dolphin', emoji: '🐬', category: 'Wild', scientific_name: 'Delphinidae', lifespan: '20-50 years', diet: 'Carnivore', diet_detail: 'Hunt fish (Mullet, Mackerel) and squid. Use sophisticated coordinated hunting techniques.', habitat: 'Oceans and major river systems (Ganges).', temperament: 'Playful, Hyper-Social', behavior: 'Exhibit complex culture and language. Use dynamic sonar to map their underwater environment.', ecosystem_role: 'Apex aquatic predator; keeps fish populations healthy by culling the weak.', conservation_status: 'LC to EN', interesting_fact: 'Identify each other by unique "signature whistles".', danger_level: 2, zoonotic_risk: 'Minimal (Brucella)', first_aid: 'If stranded, keep skin wet; call rescuers.' },
+            { id: 'whale', species: 'Whale', emoji: '🐋', category: 'Wild', scientific_name: 'Cetacea', lifespan: '40-90 years', diet: 'Filter Feeder/Carnivore', diet_detail: 'Blue whales eat tiny krill (4 tons/day). Sperm whales hunt giant squid in the deep ocean.', habitat: 'All major world oceans.', temperament: 'Majestic, Observant', behavior: 'Migrate thousands of miles annually. Communicate through complex "songs" that travel across oceans.', ecosystem_role: '"Whale pump" - fertilize ocean surfaces with nutrient-rich waste.', conservation_status: 'EN', interesting_fact: 'Blue whale song reaches 188 decibels (louder than a jet).', danger_level: 3, zoonotic_risk: 'Minimal', first_aid: 'Stay clear of powerful tail flukes.' },
+            // --- BIRDS ---
+            { id: 'eagle', species: 'Eagle', emoji: '🦅', category: 'Bird', scientific_name: 'Aquila', lifespan: '14-30 years', diet: 'Carnivore', diet_detail: 'Top-tier avian predator. Hunt small mammals (rabbits, rodents), reptiles, and other birds. Require high-protein fresh kills.', habitat: 'High mountains and coastal cliffs.', temperament: 'Powerful, Observant', behavior: 'Possess incredible eyesight and powerful talons. Use thermal updrafts to soar for hours while searching for prey.', ecosystem_role: 'Apex avian predator; stabilizes populations of small vertebrates.', conservation_status: 'LC', interesting_fact: 'Their eyes are about the same size as human eyes but 8 times sharper.', danger_level: 3, zoonotic_risk: 'Psittacosis (rare), West Nile Virus', first_aid: 'Irrigate deep talon punctures; seek medical care.' },
+            { id: 'owl', species: 'Owl', emoji: '🦉', category: 'Bird', scientific_name: 'Tyto alba', lifespan: '5-20 years', diet: 'Carnivore', diet_detail: 'Specialized nocturnal hunters. Eat mice, voles, lizards, and nocturnal insects. Swallowing prey whole and regurgitating "pellets".', habitat: 'Old farm buildings, hollow trees, and forest edges.', temperament: 'Silent, Cautious', behavior: 'Possess asymmetrical ears for precise sound localization. Feathers are serrated for completely silent flight.', ecosystem_role: 'Essential biological pest controller; keeps rodent populations in check.', conservation_status: 'LC', interesting_fact: 'Can rotate their necks 270 degrees to look behind them.', danger_level: 1, zoonotic_risk: 'Histoplasmosis (from droppings)', first_aid: 'Avoid inhalation of dust in roosting areas.' },
+            { id: 'crow', species: 'Crow', emoji: '🐦‍⬛', category: 'Bird', scientific_name: 'Corvus splendens', lifespan: '7-15 years', diet: 'Omnivore', diet_detail: 'Highly adaptable. Eat seeds, fruits, insects, small mammals, and frequently scavenge human food waste.', habitat: 'Extremely adaptable to urban, rural, and coastal settings.', temperament: 'Highly Intelligent, Bold', behavior: 'Live in sophisticated social colonies. Known for problem-solving, tool use, and long-term memory of human faces.', ecosystem_role: 'Nature\'s cleaning crew; recyclers of organic waste and seed dispersers.', conservation_status: 'LC', interesting_fact: 'Crows have been observed using traffic to crack open hard nuts.', danger_level: 1, zoonotic_risk: 'West Nile Virus, Avian Flu', first_aid: 'Wash hands thoroughly after any proximity contact.' },
+            { id: 'peacock', species: 'Peacock', emoji: '🦚', category: 'Bird', scientific_name: 'Pavo cristatus', lifespan: '10-25 years', diet: 'Omnivore', diet_detail: 'Seeds, berries, tender leaves, and small insects. Remarkably, they can also hunt small snakes including cobras.', habitat: 'Deciduous forests and cultivated agricultural lands.', temperament: 'Proud, Vocal', behavior: 'Males (Peacocks) display massive iridescent tail fans during courtship. Vigilant and provide loud alarm calls for other wildlife.', ecosystem_role: 'Seed disperser and snake population regulator.', conservation_status: 'LC', interesting_fact: 'The spots on their tail are called ocelli - they look like eyes.', danger_level: 1, zoonotic_risk: 'Minimal (Psittacosis)', first_aid: 'Treat spur scratches with hydrogen peroxide.' },
+            { id: 'parrot', species: 'Parrot', emoji: '🦜', category: 'Bird', scientific_name: 'Psittacines', lifespan: '20-60 years', diet: 'Herbivore (Granivore)', diet_detail: 'Specialized in seeds, nuts, and blossoms. Can use their powerful beak to crack the hardest of nutshells.', habitat: 'High canopies of tropical and subtropical forests.', temperament: 'Highly Vocal, Social', behavior: 'Highly intelligent and capable of mimicing human speech. Form strong, lifelong monogamous pair bonds.', ecosystem_role: 'Critical forest regenerator through seed predation and dispersal.', conservation_status: 'LC to EN', interesting_fact: 'One of the few bird species that can move their upper and lower beak independently.', danger_level: 1, zoonotic_risk: 'Psittacosis (Parrot Fever)', first_aid: 'Apply pressure to beak bites; seek medical if deep.' },
+            { id: 'penguin', species: 'Penguin', emoji: '🐧', category: 'Bird', scientific_name: 'Spheniscidae', lifespan: '15-20 years', diet: 'Carnivore (Piscivore)', diet_detail: 'Eat krill, squids, and small fish. Specialized for high-speed underwater hunting.', habitat: 'Southern hemisphere, varying from Antarctica to tropical coasts.', temperament: 'Social, Resilient', behavior: 'Flightless, but powerful swimmers. Form massive breeding colonies and exhibit complex parenting behaviors.', ecosystem_role: 'Secondary consumers; transfer nutrients from sea to land (Guano).', conservation_status: 'VU', interesting_fact: 'Tuxedo coloring is actually camouflage called countershading.', danger_level: 1, zoonotic_risk: 'Minimal (Avian Flu)', first_aid: 'Observe from distance; avoid contact with guano.' },
+            { id: 'duck', species: 'Duck', emoji: '🦆', category: 'Bird', scientific_name: 'Anatidae', lifespan: '5-10 years', diet: 'Omnivore', diet_detail: 'Eat aquatic plants, small fish, insects, and larvae. Use filter-like "lamellae" in their bills to strain food from water.', habitat: 'Freshwater and saltwater wetlands.', temperament: 'Gregarious, Calm', behavior: 'Highly social birds frequently found in large flocks. Excellent swimmers and capable of long-distance migration.', ecosystem_role: 'Regulate aquatic vegetation and provide prey for wetland predators.', conservation_status: 'LC', interesting_fact: 'Ducklings are precocial, meaning they can swim almost immediately after hatching.', danger_level: 1, zoonotic_risk: 'Avian Influenza, Salmonella', first_aid: 'Wash hands after feeding or contact.' },
+            { id: 'swan', species: 'Swan', emoji: '🦢', category: 'Bird', scientific_name: 'Cygnus', lifespan: '10-20 years', diet: 'Herbivore', diet_detail: 'Eat aquatic plants, roots, and algae. Use their long necks to reach underwater submerged vegetation.', habitat: 'Large lakes, ponds, and slow-moving rivers.', temperament: 'Protective, Territorial', behavior: 'Famed for long-term monogamous pair bonds. Can be highly aggressive when protecting nests from intruders.', ecosystem_role: 'Primary herbivore in wetland ecosystems; controls aquatic plant overgrowth.', conservation_status: 'LC', interesting_fact: 'A group of swans is called a "wedge" when in flight or a "bevy" on water.', danger_level: 2, zoonotic_risk: 'Avian Influenza', first_aid: 'Maintain distance from nesting pairs; avoid wings.' },
+            { id: 'flamingo', species: 'Flamingo', emoji: '🦩', category: 'Bird', scientific_name: 'Phoenicopterus', lifespan: '20-40 years', diet: 'Omnivore (Filter Feeder)', diet_detail: 'Eat brine shrimp, algae, and mollusks. Specialized beak filters out silt and keeps the nutrients.', habitat: 'Hypersaline lakes and coastal lagoons.', temperament: 'Highly Social', behavior: 'Live in colonies of thousands. Synchronous display and "one-legged" standing behavior to conserve energy.', ecosystem_role: 'Regulate micro-organism levels in alkaline lakes.', conservation_status: 'LC', interesting_fact: 'Their pink color comes from beta-carotene in their shrimp/algae diet.', danger_level: 1, zoonotic_risk: 'Minimal', first_aid: 'Avoid disturbing large feeding colonies.' },
+            // --- REPTILES / AMPHIBIANS ---
+            { id: 'snake', species: 'Snake', emoji: '🐍', category: 'Reptile', scientific_name: 'Serpentes', lifespan: '2-30 years', diet: 'Carnivore', diet_detail: 'Eat rodents, birds, and other reptiles. Swallow prey whole. In India, many species are highly specialized (e.g. King Cobras eating other snakes).', habitat: 'Diverse - from deserts to tropical rainforests and water.', temperament: 'Defensive, Alert', behavior: 'Use fork-tongues for chemical sensing. Periodically shed skin (ecdysis) to facilitate growth and remove parasites.', ecosystem_role: 'Vital for rodent control; prevents pest-borne disease outbreaks.', conservation_status: 'LC to EN', interesting_fact: 'Snakes lack external ears and eyelids; they sense vibrations through their jawbones.', danger_level: 4, zoonotic_risk: 'Salmonella, Venom', first_aid: 'Immobilize bitten limb; do not use tourniquets; rush to hospital.' },
+            { id: 'cobra', species: 'Cobra', emoji: '🐍', category: 'Reptile', scientific_name: 'Naja naja', lifespan: '20-25 years', diet: 'Carnivore', diet_detail: 'Primary diet consists of rats, frogs, and smaller snakes. Utilize lethal neurotoxic venom to paralyze prey.', habitat: 'Agricultural lands and forests near water sources.', temperament: 'Defensive, Respectful', behavior: 'Display iconic hood when threatened as a warning. Highly vigilant and capable of striking from a considerable distance.', ecosystem_role: 'Key predator in agricultural systems; specialized in rodent management.', conservation_status: 'LC', interesting_fact: 'The spectacles (markings) on their hood are thought to intimidate predators from behind.', danger_level: 5, zoonotic_risk: 'Venom / Envenomation', first_aid: 'Keep patient calm; rush for polyvalent antivenom.' },
+            { id: 'crocodile', species: 'Crocodile', emoji: '🐊', category: 'Reptile', scientific_name: 'Crocodylus', lifespan: '50-100 years', diet: 'Carnivore', diet_detail: 'Eat fish, birds, and mammals. Known for powerful "death rolls" to dismember larger carcasses.', habitat: 'Riverine and estuarine environments (Sundarbans/Bhitarkanika).', temperament: 'Patient, Aggressive', behavior: 'Ambush predators; can wait motionless for hours. Exhibit complex parental care, rare for reptiles.', ecosystem_role: 'Apex aquatic predator; keeps riverine food webs in balance.', conservation_status: 'VU', interesting_fact: 'Crocodiles can replace each of their 80 teeth up to 50 times in their lifetime.', danger_level: 5, zoonotic_risk: 'Trauma / Infection', first_aid: 'If attacked, aim for the eyes; call specialized rescue teams.' },
+            { id: 'turtle', species: 'Turtle', emoji: '🐢', category: 'Reptile', scientific_name: 'Testudines', lifespan: '30-150 years', diet: 'Omnivore', diet_detail: 'Eat jellyfish, sponges, Seagrass, and algae. Some specialized species eat mollusks.', habitat: 'Land (Tortoise) and oceans/freshwater (Turtles).', temperament: 'Stoic, Slow', behavior: 'Migrate thousands of miles to return to natal nesting beaches. Famous for high longevity and protective shells.', ecosystem_role: 'Seagrass bed maintainer; helps manage ocean nutrient cycles.', conservation_status: 'VU/EN', interesting_fact: 'Temperature during incubation determines the sex of the hatchlings.', danger_level: 1, zoonotic_risk: 'Salmonella', first_aid: 'Wash hands thoroughly after handling any shell.' },
+            { id: 'frog', species: 'Frog', emoji: '🐸', category: 'Amphibian', scientific_name: 'Anura', lifespan: '4-15 years', diet: 'Insectivore', diet_detail: 'Consume vast quantities of insects, spiders, and worms. Larger frogs may eat small vertebrates.', habitat: 'Semi-aquatic environments like ponds and wetlands.', temperament: 'Alert, Skittish', behavior: 'Use powerful lunges and sticky tongues to capture prey. Hibernate or aestivate during extreme weather.', ecosystem_role: 'Keystone environmental indicator; health of frog populations reflects water quality.', conservation_status: 'LC', interesting_fact: 'Frogs absorb water and breathe through their permeable skin.', danger_level: 1, zoonotic_risk: 'Minimal (Salmonella)', first_aid: 'Keep skin wet if handling is necessary for rescue.' },
+            { id: 'lizard', species: 'Lizard', emoji: '🦎', category: 'Reptile', scientific_name: 'Lacertilia', lifespan: '5-20 years', diet: 'Insectivore', diet_detail: 'Majority eat insects like crickets and beetles. Larger monitor lizards are carnivores targeting eggs and small mammals.', habitat: 'Varied from deserts to gardens and forests.', temperament: 'Quick, Observant', behavior: 'Bask in the sun to regulate body temperature (ectothermic). Many can shed their tails defensively.', ecosystem_role: 'Major insect controller in residential and agricultural areas.', conservation_status: 'LC', interesting_fact: 'Lizards can move their eyes independently of each other.', danger_level: 1, zoonotic_risk: 'Salmonella', first_aid: 'Wash hands after contact; avoid handling if possible.' },
+            // --- FISH / OTHERS ---
+            { id: 'shark', species: 'Shark', emoji: '🦈', category: 'Fish', scientific_name: 'Selachimorpha', lifespan: '20-50 years', diet: 'Carnivore', diet_detail: 'Hunt fish, seals, and other sharks. Utilize a sixth sense called electroreception to find prey.', habitat: 'All world oceans, from tropical reefs to deep arctic waters.', temperament: 'Apex Predator', behavior: 'Highly evolved hunting and migratory patterns. Many species must swim constantly to breathe.', ecosystem_role: 'Ocean balancer; culls the sick and maintains coral reef health.', conservation_status: 'EN', interesting_fact: 'Sharks do not have bones; their skeletons are comprised entirely of cartilage.', danger_level: 5, zoonotic_risk: 'Trauma', first_aid: 'Exit water immediately; control bleeding.' },
+            { id: 'fish', species: 'Fish', emoji: '🐟', category: 'Fish', scientific_name: 'Actinopterygii', lifespan: '1-20 years', diet: 'Varies', diet_detail: 'Diet ranges from plankton to larger fish and insects. Specific food requirements vary wildly by species.', habitat: 'All liquid water environments.', temperament: 'Instinctual', behavior: 'Exhibit schooling behavior for predator protection. Many undergo epic migrations for spawning.', ecosystem_role: 'Fundamental base of the global aquatic food chain.', conservation_status: 'LC', interesting_fact: 'Fish use lateral lines to detect tiny pressure changes in the water.', danger_level: 1, zoonotic_risk: 'Parasitic (if consumed raw)', first_aid: 'Maintain in clean water for observation.' },
+            { id: 'octopus', species: 'Octopus', emoji: '🐙', category: 'Invertebrate', scientific_name: 'Octopoda', lifespan: '1-5 years', diet: 'Carnivore', diet_detail: 'Hunt crustaceans (crabs, shrimp) and mollusks. Use a beak to crack shells and neurotoxic saliva to paralyze.', habitat: 'Coral reefs and rocky ocean floors.', temperament: 'Smart, Reclusive', behavior: 'Famed for high intelligence, problem-solving, and camouflage capabilities. Primarily solitary.', ecosystem_role: 'Higher-order invertebrate predator; regulates crab populations.', conservation_status: 'LC', interesting_fact: 'Possess three hearts and their blood is blue due to copper-based hemocyanin.', danger_level: 2, zoonotic_risk: 'Minimal', first_aid: 'Avoid contact with the central beak area.' },
+            { id: 'crab', species: 'Crab', emoji: '🦀', category: 'Invertebrate', scientific_name: 'Brachyura', lifespan: '3-12 years', diet: 'Omnivore', diet_detail: 'Eat algae, mollusks, worms, and other crustaceans. Highly efficient scavengers of marine organic matter.', habitat: 'Coastal shorelines, coral reefs, and deep ocean floors.', temperament: 'Territorial, Defensive', behavior: 'Exhibit complex social signaling through claw movements. Known for sideways movement and burrowing for protection.', ecosystem_role: 'Vital scavenger; recycles nutrients and maintains beach cleanliness.', conservation_status: 'LC', interesting_fact: 'Crabs have their teeth in their stomachs (gastric mill) to grind down hard shells.', danger_level: 2, zoonotic_risk: 'Minimal (Vibrio if handling raw)', first_aid: 'Irrigate pinch wounds; apply antiseptic.' },
+            { id: 'honeybee', species: 'Honeybee', emoji: '🐝', category: 'Invertebrate', scientific_name: 'Apis mellifera', lifespan: '1-5 years', diet: 'Nectar/Pollen', diet_detail: 'Collect nectar for energy and pollen for protein. Process nectar into honey for long-term colony storage.', habitat: 'Agricultural lands, gardens, and meadows.', temperament: 'Docile (unless provoked)', behavior: 'Live in highly organized eusocial colonies. Communicate via the "waggle dance" to share food sources.', ecosystem_role: 'Primary global pollinator; essential for 30% of human food production.', conservation_status: 'LC', interesting_fact: 'A single honeybee visits hundreds of flowers a day to collect a tiny fraction of its weight in nectar.', danger_level: 2, zoonotic_risk: 'Allergic Reaction (Anaphylaxis)', first_aid: 'Remove stinger via scraping; apply cold compress; seek ER if swelling spreads.' },
+            { id: 'butterfly', species: 'Butterfly', emoji: '🦋', category: 'Invertebrate', scientific_name: 'Lepidoptera', lifespan: '1-6 months', diet: 'Nectar', diet_detail: 'Primarily liquid diet of flower nectar. Some species also consume mineral-rich water from damp soil.', habitat: 'Gardens, meadows, and tropical canopy.', temperament: 'Gentle, Flighty', behavior: 'Undergo complete metamorphosis. Many species exhibit incredible long-distance migratory patterns.', ecosystem_role: 'Key pollinator and important indicator of environmental health.', conservation_status: 'LC', interesting_fact: 'Butterflies taste with their feet to determine if a leaf is a suitable host for their eggs.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Avoid touching wings as scales are easily damaged.' },
+            { id: 'firefly', species: 'Firefly', emoji: '✨', category: 'Invertebrate', scientific_name: 'Lampyridae', lifespan: '2 months', diet: 'Nectar/Predatory', diet_detail: 'Adults mainly eat nectar; larvae (glowworms) are often predatory, eating snails and slugs.', habitat: 'Moist woodlands and marshy areas.', temperament: 'Gentle', behavior: 'Use bioluminescence for mate signaling. Different species have unique rhythmic flashing patterns.', ecosystem_role: 'Larvae are significant pest controllers in damp soil environments.', conservation_status: 'LC', interesting_fact: 'Their "cold light" is nearly 100% efficient, with almost no energy lost as heat.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Sustainable observation only.' },
+            { id: 'spider', species: 'Spider', emoji: '🕷️', category: 'Invertebrate', scientific_name: 'Araneae', lifespan: '1-20 years', diet: 'Carnivore', diet_detail: 'Ambush predators; use webs or active hunting to catch insects and small invertebrates.', habitat: 'Every habitat on Earth except Antarctica.', temperament: 'Solitary, Defensive', behavior: 'Most are passive and only bite when cornered. Construct highly sophisticated silk webs for prey capture.', ecosystem_role: 'One of nature\'s most effective biological pest controllers.', conservation_status: 'LC', interesting_fact: 'Spiders recycle their webs by eating the old silk to reuse the protein.', danger_level: 3, zoonotic_risk: 'Venom (most mild; some serious)', first_aid: 'Ice pack on bite; seek antivenom for funnel-web or widow spiders.' },
+
+            // --- INDIAN WILD MAMMALS ---
+            { id: 'nilgai', species: 'Nilgai', emoji: '🦬', category: 'Wild', scientific_name: 'Boselaphus tragocamelus', lifespan: '12-15 years', diet: 'Herbivore', diet_detail: 'Graze on grasses, leaves, and agricultural crops like wheat and sugarcane. Often a nuisance to farmers.', habitat: 'Open grasslands and scrub forests of northern India.', temperament: 'Alert, Shy', behavior: 'Asia\'s largest antelope. Males are blue-grey; females are tawny. Live in small groups or solitary.', ecosystem_role: 'Important prey species for tigers and leopards. Grazes vegetation to maintain grassland health.', conservation_status: 'LC', interesting_fact: 'The name "Nilgai" literally means "blue cow" in Hindi.', danger_level: 2, zoonotic_risk: 'Minimal', first_aid: 'Stay clear; can deliver powerful kicks.' },
+            { id: 'blackbuck', species: 'Blackbuck', emoji: '🦌', category: 'Wild', scientific_name: 'Antilope cervicapra', lifespan: '12-16 years', diet: 'Herbivore', diet_detail: 'Predominantly grazers; eat grasses, pods, and leaves. Require access to water daily.', habitat: 'Open plains and dry grasslands.', temperament: 'Timid, Swift', behavior: 'One of the fastest mammals on Earth. Males develop striking black-and-white coloration for courtship.', ecosystem_role: 'Important prey for wolves, dholes, and cheetahs (historically).', conservation_status: 'LC', interesting_fact: 'Can reach speeds of 80 km/h, making them among the fastest land animals.', danger_level: 1, zoonotic_risk: 'Minimal', first_aid: 'Observe from distance only.' },
+            { id: 'dhole', species: 'Dhole', emoji: '🐕', category: 'Wild', scientific_name: 'Cuon alpinus', lifespan: '10-13 years', diet: 'Carnivore', diet_detail: 'Pack hunters; prey on deer (Sambar, Chital), wild boar, and even young elephants.', habitat: 'Dense jungles and high meadows.', temperament: 'Relentless, Cooperative', behavior: 'Known as the "whistling dog" for unique contact calls. One of the few canines that chirps and whistles. Pack of up to 40 members.', ecosystem_role: 'Apex predator regulating herbivore populations in scrub and forest.', conservation_status: 'EN', interesting_fact: 'Dholes can successfully kill prey much larger than themselves, including tigers on rare occasions.', danger_level: 4, zoonotic_risk: 'Rabies', first_aid: 'Do not approach; contact forest authorities.' },
+            { id: 'gaur', species: 'Gaur (Indian Bison)', emoji: '🐂', category: 'Wild', scientific_name: 'Bos gaurus', lifespan: '24-30 years', diet: 'Herbivore', diet_detail: 'Graze on tall grasses, bamboo shoots, and leaves. Consume mineral-rich soil (salt licks).', habitat: 'Tropical and subtropical forests.', temperament: 'Gentle unless threatened', behavior: 'World\'s largest wild cattle. Highly social; live in herds led by a dominant female.', ecosystem_role: 'Maintains forest undergrowth through heavy grazing; makes salt licks accessible to smaller animals.', conservation_status: 'VU', interesting_fact: 'Can stand nearly 2.2m at the shoulder — taller than a horse.', danger_level: 4, zoonotic_risk: 'Foot-and-Mouth (livestock risk)', first_aid: 'Never block escape route; retreat immediately.' },
+            { id: 'wildbear', species: 'Wild Boar', emoji: '🐗', category: 'Wild', scientific_name: 'Sus scrofa', lifespan: '10-14 years', diet: 'Omnivore', diet_detail: 'Roots, tubers, nuts, fruits, insects, and carrion. Among the most ecologically destructive feeders if overpopulated.', habitat: 'Forests, grasslands, and cropland edges.', temperament: 'Aggressive when threatened', behavior: 'Rooting with powerful snouts constantly aerates soil. Females are extremely protective of piglets.', ecosystem_role: 'Nutrient cycling through intense rooting behavior; prey for large cats.', conservation_status: 'LC', interesting_fact: 'Wild boar tusks grow throughout their lives and can reach 25cm.', danger_level: 3, zoonotic_risk: 'Swine Flu, Brucellosis', first_aid: 'Climb a tree; clean tusk wounds deeply and seek care.' },
+            { id: 'jackal', species: 'Jackal', emoji: '🦊', category: 'Wild', scientific_name: 'Canis aureus', lifespan: '8-16 years', diet: 'Omnivore', diet_detail: 'Extremely opportunistic: scavenges carrion, hunts rodents and birds; also eats berries and grass.', habitat: 'Open grasslands, scrublands, and urban outskirts.', temperament: 'Cunning, Adaptable', behavior: 'Monogamous pairs with complex territorial howling at dusk. Often follow tigers and lions to scavenge leftovers.', ecosystem_role: 'Nature\'s cleanup crew; prevents disease spread by consuming carrion.', conservation_status: 'LC', interesting_fact: 'Jackals are closely related to domestic dogs and can interbreed with them.', danger_level: 2, zoonotic_risk: 'Rabies', first_aid: 'Wash bite for 15m; seek PEP.' },
+            { id: 'hyena', species: 'Hyena', emoji: '🐕', category: 'Wild', scientific_name: 'Hyaena hyaena', lifespan: '12-25 years', diet: 'Carnivore/Scavenger', diet_detail: 'Primarily scavenges carcasses; also hunts small animals. Powerful jaws can crack large bones.', habitat: 'Dry scrubland and rocky hillocks.', temperament: 'Bold, Resourceful', behavior: 'Striped Hyena (India\'s species) is shy and solitary, unlike African spotted hyenas. Mostly nocturnal.', ecosystem_role: 'Critical decomposer; their acidic stomach destroys anthrax and other pathogens in carrion.', conservation_status: 'NT', interesting_fact: 'Hyena jaws exert more force per cm² than almost any other land mammal.', danger_level: 3, zoonotic_risk: 'Rabies, Anthrax exposure', first_aid: 'Seek immediate medical care for any bite.' },
+            { id: 'mongoose', species: 'Mongoose', emoji: '🦡', category: 'Wild', scientific_name: 'Herpestes edwardsii', lifespan: '6-10 years', diet: 'Carnivore', diet_detail: 'Specialize in hunting snakes, scorpions, and rodents. Partially immune to snake venom.', habitat: 'Scrublands, gardens, and open forests.', temperament: 'Bold, Quick', behavior: 'Famous for confronting king cobras using speed and agility, not immunity. Highly alert and curious.', ecosystem_role: 'Key snake population regulator; important for controlling venomous reptile populations.', conservation_status: 'LC', interesting_fact: 'Partially immune to venom through acetylcholine receptor mutations.', danger_level: 2, zoonotic_risk: 'Rabies', first_aid: 'Clean bite thoroughly; seek medical advice.' },
+            { id: 'pangolin', species: 'Pangolin', emoji: '🦔', category: 'Wild', scientific_name: 'Manis crassicaudata', lifespan: '12-20 years', diet: 'Insectivore', diet_detail: 'Exclusively ants and termites. Use incredibly long sticky tongues to extract insects from deep mounds.', habitat: 'Grasslands and forests with ant/termite mounds.', temperament: 'Peaceful, Defensive', behavior: 'World\'s most trafficked mammal. Curl into an impenetrable ball when threatened. Nocturnal and solitary.', ecosystem_role: 'Consumes up to 70 million insects annually; essential for soil aeration.', conservation_status: 'CR', interesting_fact: 'Pangolin scales are made of keratin — same as human nails — yet they are illegally poached for them.', danger_level: 1, zoonotic_risk: 'Zoonotic virus reservoir (Coronaviruses)', first_aid: 'Do not handle; report sighting to wildlife authorities immediately.' },
+            { id: 'sambar', species: 'Sambar Deer', emoji: '🦌', category: 'Wild', scientific_name: 'Rusa unicolor', lifespan: '16-20 years', diet: 'Herbivore', diet_detail: 'Browsers and grazers; eat grass, bark, water-plants, and woody vegetation. Wade into water to feed.', habitat: 'Dense mixed forests close to water bodies.', temperament: 'Defensive, Alert', behavior: 'India\'s largest deer. Wallow in muddy water to stay cool and deter insects. Primary tiger prey.', ecosystem_role: 'Cornerstone prey species for tigers, dholes, and leopards in Indian forests.', conservation_status: 'VU', interesting_fact: 'Males have distinctive three-tined antlers unique among Asian deer.', danger_level: 2, zoonotic_risk: 'Minimal', first_aid: 'Stay clear of antlers during rutting season.' },
+            { id: 'porcupine', species: 'Porcupine', emoji: '🦔', category: 'Wild', scientific_name: 'Hystrix indica', lifespan: '15-20 years', diet: 'Herbivore', diet_detail: 'Roots, tubers, bark, and fallen fruits. Will gnaw on bones for minerals. Causes significant agricultural damage.', habitat: 'Rocky hillsides and scrub forests.', temperament: 'Defensive, Nocturnal', behavior: 'Rattle quills as warning. Can drive quills into predators by running backwards into them.', ecosystem_role: 'Soil aerator; gnawing on bones distributes calcium in the landscape.', conservation_status: 'LC', interesting_fact: 'Quills are modified hollow hairs that make a rattling sound. They do NOT shoot quills.', danger_level: 2, zoonotic_risk: 'Minimal', first_aid: 'Quill removal requires medical care (backward barbs).' },
+
+            // --- BIRDS OF INDIA & WORLD ---
+            { id: 'kingfisher', species: 'Kingfisher', emoji: '🐦', category: 'Bird', scientific_name: 'Alcedo atthis', lifespan: '6-10 years', diet: 'Carnivore (Piscivore)', diet_detail: 'Dive from perches at high speed to catch small fish, tadpoles, and aquatic insects.', habitat: 'Clear rivers, streams, and ponds.', temperament: 'Solitary, Precise', behavior: 'Dart-like aerial dives into water. Fiercely territorial along waterways.', ecosystem_role: 'Bioindicator of water clarity; absence signals poor water quality.', conservation_status: 'LC', interesting_fact: 'The Shinkansen (bullet train) nose was designed mimicking the kingfisher\'s beak to reduce sonic booms.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Observe only; do not disturb nesting burrows.' },
+            { id: 'crane', species: 'Crane', emoji: '🦢', category: 'Bird', scientific_name: 'Grus grus', lifespan: '20-30 years', diet: 'Omnivore', diet_detail: 'Eat grain, tubers, insects, small vertebrates, and fish. Prefer shallow wetlands for foraging.', habitat: 'Open wetlands, marshes, and grasslands.', temperament: 'Elegant, Cautious', behavior: 'Famous for elaborate and synchronized mating dances. Monogamous for life.', ecosystem_role: 'Wetland health indicator; foraging stirs up soil nutrients.', conservation_status: 'LC to EN', interesting_fact: 'Cranes can live over 40 years in captivity.', danger_level: 1, zoonotic_risk: 'Avian Flu', first_aid: 'Observe from distance; report sick birds.' },
+            { id: 'vulture', species: 'Vulture', emoji: '🦅', category: 'Bird', scientific_name: 'Gyps bengalensis', lifespan: '30-40 years', diet: 'Scavenger', diet_detail: 'Feed exclusively on carrion. Powerful stomach acid destroys anthrax, botulism, and rabies in carcasses.', habitat: 'Open country near human settlements and forests.', temperament: 'Social, Peaceful', behavior: 'Use thermal currents for high-altitude soaring. Gather in large groups (a "wake") at carcasses.', ecosystem_role: 'Nature\'s most critical disease-prevention specialist; collapse of vulture populations leads to disease outbreaks.', conservation_status: 'CR', interesting_fact: 'Indian vulture populations crashed 99% due to the veterinary drug Diclofenac in livestock.', danger_level: 1, zoonotic_risk: 'Minimal (Newcastle Disease)', first_aid: 'Do not disturb; report any sick vultures immediately.' },
+            { id: 'heron', species: 'Heron', emoji: '🦤', category: 'Bird', scientific_name: 'Ardea cinerea', lifespan: '5-25 years', diet: 'Carnivore', diet_detail: 'Stand motionless for hours, then strike at fish, frogs, and water invertebrates with lightning-speed jabs.', habitat: 'Wetlands, rivers, and paddy fields.', temperament: 'Patient, Solitary', behavior: 'Stealthy still-hunters. Nest in large mixed-species colonies called "heronries".', ecosystem_role: 'Controls fish and frog populations in wetlands.', conservation_status: 'LC', interesting_fact: 'Can strike with a force of 10G — similar to a fighter jet maneuver.', danger_level: 1, zoonotic_risk: 'Avian Flu', first_aid: 'Avoid sharp beak if handling required for rescue.' },
+            { id: 'sparrow', species: 'House Sparrow', emoji: '🐦', category: 'Bird', scientific_name: 'Passer domesticus', lifespan: '3-7 years', diet: 'Granivore/Insectivore', diet_detail: 'Seeds and cereal grains, but chicks are fed exclusively on insects for protein.', habitat: 'Human settlements in urban and rural areas.', temperament: 'Social, Bold', behavior: 'Live in close association with humans. Highly vocal with complex chirping social calls.', ecosystem_role: 'Seed disperser and important link in urban food chains.', conservation_status: 'LC (declining)', interesting_fact: 'House sparrow populations have dropped dramatically worldwide due to habitat loss and pesticides.', danger_level: 0, zoonotic_risk: 'None significant', first_aid: 'Place injured bird in a dark, ventilated box; contact wildlife rescue.' },
+            { id: 'pigeon', species: 'Pigeon', emoji: '🕊️', category: 'Bird', scientific_name: 'Columba livia', lifespan: '6-10 years', diet: 'Granivore', diet_detail: 'Seeds, grains, and human food waste. Feed their chicks \"crop milk\" — a highly nutritious secretion.', habitat: 'Urban areas, coastal cliffs, and farmland.', temperament: 'Calm, Social', behavior: 'Exceptional navigational ability using magnetic fields and landmarks. Historical use as messengers.', ecosystem_role: 'Seed disperser; prey for urban raptors like Peregrine Falcons.', conservation_status: 'LC', interesting_fact: 'Pigeons can recognize their own reflection in a mirror — a sign of self-awareness.', danger_level: 0, zoonotic_risk: 'Histoplasmosis, Cryptococcosis (droppings)', first_aid: 'Avoid inhaling dried droppings; wear a mask when cleaning pigeon areas.' },
+            { id: 'mynah', species: 'Common Myna', emoji: '🐦', category: 'Bird', scientific_name: 'Acridotheres tristis', lifespan: '4-12 years', diet: 'Omnivore', diet_detail: 'Highly adaptable: insects, earthworms, fruit, and human food waste. Excellent forager.', habitat: 'Gardens, cultivated fields, and urban parks.', temperament: 'Aggressive, Vocal', behavior: 'Considered one of the world\'s most invasive species. Aggressive nest-competitors that evict native birds.', ecosystem_role: 'Insect pest controller, but also an invasive species threatening local biodiversity.', conservation_status: 'LC', interesting_fact: 'Listed in the "World\'s 100 Worst Invasive Alien Species" by IUCN.', danger_level: 0, zoonotic_risk: 'Minimal', first_aid: 'Hand wash after contact.' },
+            { id: 'hornbill', species: 'Great Hornbill', emoji: '🦜', category: 'Bird', scientific_name: 'Buceros bicornis', lifespan: '35-50 years', diet: 'Frugivore', diet_detail: 'Predominantly large forest fruits (figs, drupes). Also eats small vertebrates and insects.', habitat: 'Tall tropical evergreen forests.', temperament: 'Majestic, Elusive', behavior: 'Female seals herself inside a tree nest hole during incubation; male feeds her through a slit.', ecosystem_role: 'Called the "Farmer of the Forest" — one of the most important seed dispersers for large trees.', conservation_status: 'VU', interesting_fact: 'Its casque is not solid; it is hollow and acts as a resonating chamber for calls.', danger_level: 1, zoonotic_risk: 'None', first_aid: 'Observe only; never disturb nesting trees.' },
+            { id: 'kite', species: 'Black Kite', emoji: '🦅', category: 'Bird', scientific_name: 'Milvus migrans', lifespan: '12-23 years', diet: 'Scavenger', diet_detail: 'Highly opportunistic: scraps at garbage dumps, roadkill, fish offal, and small live prey.', habitat: 'Urban and semi-urban areas across India.', temperament: 'Bold, Agile', behavior: 'One of the most abundant raptors in India. Famous for snatching food from human hands with pinpoint accuracy.', ecosystem_role: 'Urban scavenger; controls waste accumulation.', conservation_status: 'LC', interesting_fact: 'Mumbai\'s black kite population is over 20,000 — one of the highest urban raptor densities globally.', danger_level: 1, zoonotic_risk: 'Minimal', first_aid: 'Clean any scratch from talons with antiseptic.' },
+            { id: 'stork', species: 'Painted Stork', emoji: '🦤', category: 'Bird', scientific_name: 'Mycteria leucocephala', lifespan: '28 years', diet: 'Carnivore', diet_detail: 'Tactile feeders; wade with open bill sweeping through water, snapping up fish when they touch the bill tip.', habitat: 'Inland wetlands, lakes, and paddy fields.', temperament: 'Peaceful, Social', behavior: 'Breed in large mixed colonies in trees near water. Chicks require constant feeding.', ecosystem_role: 'Key wetland predator; helps in aquatic food chain regulation.', conservation_status: 'NT', interesting_fact: 'Their pink tertial feathers are stained by pigments in the shrimp they eat.', danger_level: 1, zoonotic_risk: 'Avian Influenza', first_aid: 'Observe from a distance during nesting season.' },
+
+            // --- MORE REPTILES ---
+            { id: 'dragonfly', species: 'Dragonfly', emoji: '🪲', category: 'Invertebrate', scientific_name: 'Anisoptera', lifespan: '6 months to 4 years', diet: 'Carnivore', diet_detail: 'Dominant aerial predators of other insects. Catch prey mid-flight with near 95% success rate — highest of any predator.', habitat: 'Near freshwater: ponds, rivers, and wetlands.', temperament: 'Agile, Fierce', behavior: 'Helicopter-like wing movement allows hovering, reversing, and flying upside down.', ecosystem_role: 'Mosquito and gnat population controller; larvae are aquatic predators.', conservation_status: 'LC', interesting_fact: 'Dragonflies spend up to 4 years as aquatic nymphs before emerging as adults.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Completely harmless; observe only.' },
+            { id: 'mantis', species: 'Praying Mantis', emoji: '🦗', category: 'Invertebrate', scientific_name: 'Mantodea', lifespan: '1 year', diet: 'Carnivore', diet_detail: 'Ambush predators of insects, small lizards, frogs, hummingbirds, and even mice.', habitat: 'Meadows, forests, and tropical gardens.', temperament: 'Patient, Aggressive', behavior: 'Perfectly camouflaged; waits motionless and strikes in 1/10th of a second. Females occasionally cannibalize males after mating.', ecosystem_role: 'Controls pest insect populations in agricultural and garden settings.', conservation_status: 'LC', interesting_fact: 'The only insect that can turn its head 180 degrees like an owl.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Completely harmless; observe only.' },
+            { id: 'scorpion', species: 'Scorpion', emoji: '🦂', category: 'Invertebrate', scientific_name: 'Scorpiones', lifespan: '2-10 years', diet: 'Carnivore', diet_detail: 'Grip prey with pincers, sting to inject venom, then externally pre-digest with saliva before consuming.', habitat: 'Deserts, grasslands, and under rocks.', temperament: 'Defensive, Nocturnal', behavior: 'Glow blue-green under UV light. Give birth to live young and carry them on their back.', ecosystem_role: 'Spider and insect population control; prey for owls and mongooses.', conservation_status: 'LC', interesting_fact: 'Scorpions can survive being submerged in water for up to 48 hours.', danger_level: 4, zoonotic_risk: 'Venom (neurotoxic in some Indian species)', first_aid: 'Keep calm; apply ice; rush to hospital for Indian red scorpion sting.' },
+            { id: 'grasshopper', species: 'Grasshopper', emoji: '🦗', category: 'Invertebrate', scientific_name: 'Orthoptera', lifespan: '12 months', diet: 'Herbivore', diet_detail: 'Leaves, stems, and seeds of grasses and crops. In swarm (locust) phase, can destroy entire harvests.', habitat: 'Meadows, grasslands, and agricultural fields.', temperament: 'Skittish', behavior: 'Produce chirping sounds by rubbing wings or legs. In drought conditions, transform into locusts and form massive destructive swarms.', ecosystem_role: 'Food source for birds, lizards, and small mammals.', conservation_status: 'LC', interesting_fact: 'Locusts travel over 150km per day and a swarm can eat as much food as 35,000 people in a day.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Harmless; crop protection is the issue.' },
+            { id: 'termite', species: 'Termite', emoji: '🐜', category: 'Invertebrate', scientific_name: 'Isoptera', lifespan: '1-50 years (queen)', diet: 'Detritivore', diet_detail: 'Dead plant matter, wood cellulose, and soil organics. Use gut microbes to break down cellulose.', habitat: 'Tropical soil and wood structures.', temperament: 'Industrious', behavior: 'Build complex mounds with fungal gardens, air conditioning tunnels, and royal chambers reaching 8 meters tall.', ecosystem_role: 'Premier decomposer; recycles dead wood faster than any other organism.', conservation_status: 'LC', interesting_fact: 'Termite queens can live for 50 years and lay 30,000 eggs per day.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Call pest control if infesting structures.' },
+            { id: 'ant', species: 'Ant', emoji: '🐜', category: 'Invertebrate', scientific_name: 'Formicidae', lifespan: '1-30 years', diet: 'Omnivore', diet_detail: 'Fungus, seeds, other insects, nectar, and organic waste. Leafcutter ants grow their own fungus gardens.', habitat: 'Every terrestrial habitat on Earth.', temperament: 'Aggressive in defense', behavior: 'Highly eusocial; exhibit division of labor, construction, and even warfare. Can lift 50x their own body weight.', ecosystem_role: 'Soil aeration, seed dispersal, and pest control. Combined biomass rivals that of humans.', conservation_status: 'LC', interesting_fact: 'Ants have no lungs; they breathe through tiny holes (spiracles) along their body segments.', danger_level: 1, zoonotic_risk: 'Minimal (fire ant sting)', first_aid: 'For fire ant stings: rinse, ice, antihistamine; EpiPen if anaphylaxis.' },
+            { id: 'moth', species: 'Moth', emoji: '🦋', category: 'Invertebrate', scientific_name: 'Lepidoptera', lifespan: '1 week to 9 months', diet: 'Nectar (adult)', diet_detail: 'Adults drink nectar; larvae (caterpillars) eat leaves, fabrics, or stored grain, depending on species.', habitat: 'Everywhere from dense forests to urban homes.', temperament: 'Gentle', behavior: 'Primarily nocturnal; navigate by moonlight, which is why they circle artificial lights. Important night pollinators.', ecosystem_role: 'Essential night-time pollinator for millions of plant species.', conservation_status: 'LC', interesting_fact: 'Some moths do not have mouths at all and live only to reproduce.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Harmless; avoid handling caterpillars with urticating hairs.' },
+
+            // --- FRESHWATER FISH ---
+            { id: 'rohu', species: 'Rohu', emoji: '🐟', category: 'Fish', scientific_name: 'Labeo rohita', lifespan: '10 years', diet: 'Herbivore', diet_detail: 'Filter-feeder of submerged aquatic plants and algae. Critical for keeping river water clean.', habitat: 'Major Indian rivers: Ganga, Brahmaputra, Mahanadi.', temperament: 'Passive', behavior: 'Schools in mid-water zone. Commercially farmed for centuries in Indian aquaculture.', ecosystem_role: 'Controls algal blooms in river systems; important in aquaculture.', conservation_status: 'LC', interesting_fact: 'One of the most consumed freshwater fish globally; also revered in Hindu rituals.', danger_level: 0, zoonotic_risk: 'Parasitic (if consumed raw)', first_aid: 'Safe fish; cook thoroughly.' },
+            { id: 'mahseer', species: 'Mahseer', emoji: '🎣', category: 'Fish', scientific_name: 'Tor putitora', lifespan: '30 years', diet: 'Omnivore', diet_detail: 'Insects, larvae, fruits that fall into rivers, algae, and smaller fish.', habitat: 'Fast-flowing, clean, oxygen-rich Himalayan rivers.', temperament: 'Powerful', behavior: 'Among the most prized sport fish in Asia. Can grow to 54kg.', ecosystem_role: 'Maintains oxygen-rich river health; indicator of clean water quality.', conservation_status: 'EN', interesting_fact: 'Known as the "Tiger of Rivers" for its fighting spirit when caught.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Fins can be sharp; handle with gloves.' },
+            { id: 'catfish', species: 'Catfish', emoji: '🐟', category: 'Fish', scientific_name: 'Siluriformes', lifespan: '9-15 years', diet: 'Omnivore', diet_detail: 'Bottom-feeders; scavenge organic detritus, invertebrates, and plant matter. Use barbels to taste-sense food.', habitat: 'Muddy riverbeds and lake bottoms.', temperament: 'Passive', behavior: 'Nocturnal feeders. Whisker-like barbels are packed with taste sensors to find food in murky water.', ecosystem_role: 'Bottom-level nutrient recycler in rivers and lakes.', conservation_status: 'LC', interesting_fact: 'Catfish have more taste buds (up to 175,000) than almost any other creature on Earth.', danger_level: 1, zoonotic_risk: 'None', first_aid: 'Spine sting: clean wound; seek doctor if swelling occurs.' },
+
+            // --- LARGE WORLD ANIMALS ---
+            { id: 'hippo', species: 'Hippopotamus', emoji: '🦛', category: 'Wild', scientific_name: 'Hippopotamus amphibius', lifespan: '36-54 years', diet: 'Herbivore', diet_detail: 'Graze at night on short grasses; eat up to 68kg per night. Despite size, do not eat in water.', habitat: 'Sub-Saharan African rivers and lakes.', temperament: 'Extremely Aggressive', behavior: 'World\'s most dangerous large land animal by human fatality count. Highly territorial. Sweat a natural sunscreen "blood sweat".', ecosystem_role: 'Nutrient pump; dung fertilizes river fish populations.', conservation_status: 'VU', interesting_fact: 'Hippos "sweat" a red oily fluid that acts as natural sunscreen AND antibiotic.', danger_level: 5, zoonotic_risk: 'Anthrax', first_aid: 'Maintain 30m distance; retreat to vehicle.' },
+            { id: 'cheetah', species: 'Cheetah', emoji: '🐆', category: 'Wild', scientific_name: 'Acinonyx jubatus', lifespan: '10-12 years', diet: 'Carnivore', diet_detail: 'Hunt medium-sized ungulates: gazelles, impalas, hares. Must eat quickly before scavengers steal their kill.', habitat: 'Open savannahs and grasslands.', temperament: 'Shy, Non-aggressive', behavior: 'Fastest land animal (0-110 km/h in 3 seconds). Cannot roar but purrs like a domestic cat. Daytime hunter.', ecosystem_role: 'Regulates prey animal populations through selection pressure.', conservation_status: 'VU', interesting_fact: 'After a sprint, a cheetah must rest for 30+ minutes before it can eat or it risks overheating.', danger_level: 4, zoonotic_risk: 'Minimal', first_aid: 'Do not run; unlike lions, cheetahs are shy and will back off.' },
+            { id: 'antelope', species: 'Antelope', emoji: '🦌', category: 'Wild', scientific_name: 'Bovidae', lifespan: '10-25 years', diet: 'Herbivore', diet_detail: 'Graze on open grasses; some prefer shrubs and leaves. Choose specific plants for nutritional quality.', habitat: 'African savannahs, Indian plains, and Central Asian steppes.', temperament: 'Alert, Fast', behavior: 'Act as prey for nearly every predator in their ecosystem. Their "stotting" jump signals health to predators.', ecosystem_role: 'Keystone grazers; shape the landscape of grassland ecosystems globally.', conservation_status: 'LC to EN', interesting_fact: '"Stotting" (high bouncing) is a signal to predators that the animal is too fit/fast to catch.', danger_level: 2, zoonotic_risk: 'Minimal', first_aid: 'Horns can injure; approach only injured animals with care.' },
+            { id: 'koala', species: 'Koala', emoji: '🐨', category: 'Wild', scientific_name: 'Phascolarctos cinereus', lifespan: '13-18 years', diet: 'Herbivore', diet_detail: 'Eat exclusively eucalyptus leaves — toxic to most animals. Highly specialized gut bacteria detoxify the cyanide compounds.', habitat: 'Eastern Australian eucalyptus forests.', temperament: 'Drowsy, Gentle', behavior: 'Sleep 18-22 hours daily to conserve energy (eucalyptus is very low in nutrition). Marsupial; carries joeys in pouch.', ecosystem_role: 'Prunes eucalyptus trees to stimulate new growth.', conservation_status: 'EN', interesting_fact: 'Koalas have fingerprints nearly identical to human fingerprints — even fooling forensic labs.', danger_level: 1, zoonotic_risk: 'Chlamydia (specific strain, non-human)', first_aid: 'Despite cute appearance, can bite. Treat bite with antiseptic.' },
+            { id: 'kangaroo', species: 'Kangaroo', emoji: '🦘', category: 'Wild', scientific_name: 'Macropus', lifespan: '6-25 years', diet: 'Herbivore', diet_detail: 'Graze on grasses and shrubs. Choose the most nutritious available plants. Highly water-efficient.', habitat: 'Australian grasslands and forest edges.', temperament: 'Generally docile; males aggressive', behavior: 'Males "box" using powerful forearms and kick with hind legs. Marsupials; joey born tiny and develops in pouch.', ecosystem_role: 'Important grazer in Australian grassland ecosystems.', conservation_status: 'LC', interesting_fact: 'Kangaroos cannot walk backwards — only forwards. This contributes to their use in Australian coat of arms.', danger_level: 3, zoonotic_risk: 'Minimal', first_aid: 'Kick injury: treat fractures; do not approach males in rut.' },
+            { id: 'panda', species: 'Giant Panda', emoji: '🐼', category: 'Wild', scientific_name: 'Ailuropoda melanoleuca', lifespan: '15-20 years', diet: 'Herbivore', diet_detail: 'Diet is 99% bamboo; must eat 12-38kg daily due to bamboo\'s low nutrition. Have a "thumb" (enlarged radial sesamoid) to grip bamboo.', habitat: 'Cool, moist mountain bamboo forests of China.', temperament: 'Solitary, Gentle', behavior: 'Spend up to 16 hours daily eating bamboo. They are technically carnivores biologically (bears) but choose to eat plants.', ecosystem_role: 'Keystone seed disperser; spread bamboo throughout mountain forests.', conservation_status: 'VU', interesting_fact: 'Panda cubs are born 1/900th the size of their mother — one of the smallest newborns relative to parent size among placental mammals.', danger_level: 3, zoonotic_risk: 'Minimal', first_aid: 'Despite cuddly look, they are bears — maintain distance.' },
+            { id: 'polar_bear', species: 'Polar Bear', emoji: '🐻‍❄️', category: 'Wild', scientific_name: 'Ursus maritimus', lifespan: '20-30 years', diet: 'Carnivore', diet_detail: 'Primary diet is ringed seals; hunt from ice edges. Must consume massive fat reserves for harsh winters.', habitat: 'Arctic sea ice and coastal areas.', temperament: 'Apex Predator, Bold', behavior: 'Largest land carnivore. Can swim continuously for days. Entire ecosystems depend on sea ice availability.', ecosystem_role: 'Apex Arctic predator; regulates seal populations.', conservation_status: 'VU', interesting_fact: 'Polar bear fur is actually transparent — the white color is due to light reflection from hollow tubes.', danger_level: 5, zoonotic_risk: 'Trichinella from raw meat', first_aid: 'Considered the most dangerous bear; retreat to building.' },
+
+            // --- DOMESTICATED/FARM ---
+            { id: 'donkey', species: 'Donkey', emoji: '🫏', category: 'Domestic', scientific_name: 'Equus asinus', lifespan: '25-40 years', diet: 'Herbivore', diet_detail: 'Grass, hay, straw. Highly efficient digesters; can use poor-quality forage that horses cannot. Very water-efficient.', habitat: 'Agricultural and rural areas.', temperament: 'Stubborn, Loyal', behavior: 'Often stubborn — actually a survival trait from the wild. Form strong bonds with herd members. Bray loudly as alarm call.', ecosystem_role: 'Traditional beast of burden; essential for rural transport and agriculture globally.', conservation_status: 'LC', interesting_fact: 'Donkeys can hear other donkeys from 60km away in ideal conditions.', danger_level: 2, zoonotic_risk: 'Brucellosis', first_aid: 'Kick injuries: ice, x-ray for fractures.' },
+            { id: 'sheep', species: 'Sheep', emoji: '🐑', category: 'Domestic', scientific_name: 'Ovis aries', lifespan: '10-12 years', diet: 'Herbivore', diet_detail: 'Shortgrass grazers; very selective feeders that choose the most nutritious grasses. Ruminants with four-chambered stomachs.', habitat: 'Pastures, highlands, and rangelands.', temperament: 'Social, Timid', behavior: 'Highly gregarious; panic triggers a flocking response misleadingly called "sheep mentality". Excellent spatial memory.', ecosystem_role: 'Manages grassland vegetation; provides wool and milk globally.', conservation_status: 'LC', interesting_fact: 'Sheep can recognize up to 50 faces and remember them for years.', danger_level: 1, zoonotic_risk: 'Q Fever, Cryptosporidiosis', first_aid: 'Use PPE when assisting births; wash hands after any contact.' },
+            { id: 'duck_farm', species: 'Muscovy Duck', emoji: '🦆', category: 'Domestic', scientific_name: 'Cairina moschata', lifespan: '7-12 years', diet: 'Omnivore', diet_detail: 'Insects, small fish, plant material, and grain. Excellent natural pest controllers on farms.', habitat: 'Farms, ponds, and warm freshwater.</p', temperament: 'Social, Quiet', behavior: 'Unlike mallards, do not quack — hiss and wag tails. Perch in trees, unlike most ducks.', ecosystem_role: 'Pest control in tropical agriculture; main insect and snail controller on paddies.', conservation_status: 'LC', interesting_fact: 'No relation to Moscow; the name may derive from the Muisca people of Colombia.', danger_level: 0, zoonotic_risk: 'Avian Influenza', first_aid: 'Wash hands after contact.' },
+
+            // --- INSECTS (INDIA) ---
+            { id: 'silkworm', species: 'Silkworm', emoji: '🐛', category: 'Invertebrate', scientific_name: 'Bombyx mori', lifespan: '6-8 weeks', diet: 'Herbivore', diet_detail: 'Exclusively mulberry leaves (Morus). Completely domesticated; cannot survive in the wild.', habitat: 'Fully domesticated in silk farms.', temperament: 'Docile', behavior: 'Spin a single continuous silk thread up to 900m long to form their cocoon. Fully domesticated over 5,000 years.', ecosystem_role: 'Silk production; foundation of the global textile industry.', conservation_status: 'LC (domesticated)', interesting_fact: 'Silkworm moths have lost the ability to fly after thousands of years of domestication.', danger_level: 0, zoonotic_risk: 'None', first_aid: 'Completely harmless.' },
+            { id: 'mosquito', species: 'Mosquito', emoji: '🦟', category: 'Invertebrate', scientific_name: 'Culicidae', lifespan: '2 weeks to 6 months', diet: 'Blood/Nectar', diet_detail: 'Only females bite blood for egg development. Males drink only nectar. Larvae eat microalgae in stagnant water.', habitat: 'Near stagnant freshwater worldwide.', temperament: 'Persistent', behavior: 'Locate hosts via CO₂ detection, body heat, and sweat. Most dangerous animal on Earth by human death count.', ecosystem_role: 'Larvae are food for fish; adults pollinate flowers in Arctic (crucial for some remote ecosystems).', conservation_status: 'LC', interesting_fact: 'Mosquitoes kill more humans per year (~1 million) than any other animal on the planet through disease.', danger_level: 3, zoonotic_risk: 'Malaria, Dengue, Zika, Chikungunya, West Nile', first_aid: 'Use repellents; seek doctor for fever within 2 weeks of mosquito exposure.' }
+        ];
+
+        // ---- TAXONOMY INTELLIGENCE (The "10k" Resolver) ----
+        class TaxonomyResolver {
+            static CATEGORIES = {
+                Cat: { emoji: '🐈', danger: 2, safety: 'Avoid direct eye contact if wild. Do not touch mother cats with kittens.', risk: 'Rabies, Toxoplasmosis', aid: 'Clean scratches with antiseptic.' },
+                Dog: { emoji: '🐕', danger: 3, safety: 'Observe tail posture. Low wag is positive; stiff high tail is warning.', risk: 'Rabies (India is high risk)', aid: 'Wash bite 15 mins with soap.' },
+                Bird: { emoji: '🐦', danger: 1, safety: 'Observe from distance to avoid nest abandonment.', risk: 'Bird Flu, Psittacosis', aid: 'Hand sanitization after contact.' },
+                Snake: { emoji: '🐍', danger: 5, safety: 'Treat as venomous. Freeze and back away slowly. No sudden movement.', risk: 'Neurotoxic/Hemotoxic Venom', aid: 'Rush to hospital. Immobilize limb.' },
+                Mammal: { emoji: '🐾', danger: 3, safety: 'Keep distance. Mother mammals are defensive.', risk: 'Rabies, Brucellosis', aid: 'Contact local vet/NGO.' },
+                Lizard: { emoji: '🦎', danger: 1, safety: 'Typically harmless. Do not handle small reptiles with bare hands.', risk: 'Salmonella', aid: 'Soap and water wash.' },
+                Fish: { emoji: '🐟', danger: 2, safety: 'Avoid touching fins (many species have sharp spines).', risk: 'Bacterial infection (fins)', aid: 'Sanitize puncture wounds.' },
+                Insect: { emoji: '🐝', danger: 2, safety: 'Avoid nests. Watch for allergic reactions.', risk: 'Anaphylaxis', aid: 'Ice and antihistamines.' }
+            };
+
+            static resolve(label) {
+                const l = label.toLowerCase();
+                // 1. Direct match in DB
+                const direct = SPECIES_DB.find(s => s.id === l || s.species.toLowerCase() === l);
+                if (direct) return direct;
+
+                // 2. Fragment match in DB
+                const fragment = SPECIES_DB.find(s => l.includes(s.id) || s.species.toLowerCase().includes(l));
+                if (fragment) return fragment;
+
+                // 3. Taxonomy fallback
+                let matchedCat = 'Mammal';
+                if (l.includes('cat') || l.includes('lynx') || l.includes('lion') || l.includes('tiger') || l.includes('leopard')) matchedCat = 'Cat';
+                else if (l.includes('dog') || l.includes('wolf') || l.includes('fox') || l.includes('coyote') || l.includes('jackal')) matchedCat = 'Dog';
+                else if (l.includes('bird') || l.includes('owl') || l.includes('eagle') || l.includes('hawk') || l.includes('crow')) matchedCat = 'Bird';
+                else if (l.includes('snake') || l.includes('viper') || l.includes('cobra') || l.includes('python')) matchedCat = 'Snake';
+                else if (l.includes('lizard') || l.includes('gecko') || l.includes('iguana')) matchedCat = 'Lizard';
+                else if (l.includes('fish') || l.includes('shark') || l.includes('ray')) matchedCat = 'Fish';
+                else if (l.includes('bee') || l.includes('spider') || l.includes('ant') || l.includes('butterfly')) matchedCat = 'Insect';
+
+                const t = this.CATEGORIES[matchedCat];
+                return {
+                    id: l.replace(/\W/g, '-'),
+                    species: label.split(',')[0].trim(),
+                    emoji: t.emoji,
+                    category: matchedCat,
+                    scientific_name: 'Taxonomic Classification Pending',
+                    lifespan: 'Varies by species',
+                    diet: 'Classification pending',
+                    habitat: 'Varies globally',
+                    temperament: 'Unknown',
+                    behavior: t.safety,
+                    ecosystem_role: 'Niche biological status',
+                    conservation_status: 'DD',
+                    interesting_fact: 'This species is one of 1,000+ identifiable by our AI engine.',
+                    danger_level: t.danger,
+                    zoonotic_risk: t.risk,
+                    first_aid: t.aid
+                };
+            }
+        }
+
+        // ---- SYMPTOM MAP (Rule-Based Engine) ----
+        const SYMPTOMS = [
+            { id: 'wounds', label: 'Wounds / Cuts', icon: 'scissors' },
+            { id: 'limping', label: 'Limping / Difficulty Walking', icon: 'footprints' },
+            { id: 'hairloss', label: 'Hair Loss / Mange', icon: 'wind' },
+            { id: 'swelling', label: 'Swelling or Lumps', icon: 'circle-dot' },
+            { id: 'bleeding', label: 'Bleeding (visible)', icon: 'droplets' },
+            { id: 'notEating', label: 'Not Eating / Lethargy', icon: 'battery-low' },
+            { id: 'salivation', label: 'Excessive Drooling / Salivation', icon: 'cloud-drizzle' },
+            { id: 'eyeNose', label: 'Discharge: Eyes / Nose', icon: 'eye-off' },
+            { id: 'seizures', label: 'Seizures / Convulsions', icon: 'zap' },
+            { id: 'breathing', label: 'Labored Breathing', icon: 'wind' },
+            { id: 'vomiting', label: 'Vomiting / Diarrhea', icon: 'alert-triangle' },
+            { id: 'rashes', label: 'Skin Rashes / Sores', icon: 'scan' },
+            { id: 'aggression', label: 'Sudden Aggression', icon: 'shield-x' },
+            { id: 'posture', label: 'Abnormal Head Tilt / Posture', icon: 'move-diagonal' }
+        ];
+
+        const RISK_ENGINE = {
+            critical: { symptoms: ['seizures', 'bleeding', 'breathing', 'aggression'], label: 'CRITICAL', color: 'text-red-500', bg: 'bg-red-500/10', border: 'border-red-500', urgency: 'Immediate Emergency — Act within minutes', recommendation: 'Emergency evacuation and vet required immediately. Do NOT wait. Call Wildlife SOS (+91-9871963535) or local vet.' },
+            high: { symptoms: ['wounds', 'vomiting', 'posture', 'salivation'], label: 'HIGH', color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500', urgency: 'Contact Vet within 1-2 hours', recommendation: 'Restrict movement. Keep the animal calm and dark. Do not offer food. Veterinary care needed urgently.' },
+            medium: { symptoms: ['limping', 'swelling', 'eyeNose', 'rashes'], label: 'MEDIUM', color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500', urgency: 'Monitor and see vet within 24 hours', recommendation: 'Monitor hydration. Isolate from other animals. Keep warm. Veterinary appointment recommended today.' },
+            low: { symptoms: ['hairloss', 'notEating'], label: 'LOW', color: 'text-green-500', bg: 'bg-green-500/10', border: 'border-green-500', urgency: 'Monitor for 2-3 days', recommendation: 'Watch for changes. Ensure access to clean water. Improve diet if domestic animal. Consult vet if condition worsens.' }
+        };
+
+        // ---- EXPERT CONTACTS ----
+        const EXPERT_CONTACTS = [
+            { name: 'Wildlife SOS — Emergency', phone: '+91-9871963535', type: 'Wildlife Rescue', icon: '🦁', city: 'Pan-India', color: 'border-orange-500', description: '24/7 wildlife emergency rescue for injured/orphaned wild animals across India.' },
+            { name: 'PETA India Helpline', phone: '1800-103-7382', type: 'Animal Welfare NGO', icon: '🐾', city: 'Pan-India', color: 'border-pink-500', description: 'Cruelty reporting, rescue coordination, and animal welfare advocacy.' },
+            { name: 'Animal Welfare Board of India', phone: '044-24340999', type: 'Government Authority', icon: '🏛️', city: 'Chennai', color: 'border-blue-500', description: 'Statutory body under Ministry of Fisheries — handles policy and welfare enforcement.' },
+            { name: 'Blue Cross of India', phone: '044-22355959', type: 'NGO', icon: '💙', city: 'Chennai', color: 'border-blue-400', description: 'Largest animal rescue organization in South India. Runs free clinics for strays.' },
+            { name: 'Friendicoes SECA', phone: '011-24618071', type: 'NGO', icon: '🐕', city: 'Delhi', color: 'border-green-500', description: 'Delhi\'s primary animal rescue, rehab, and adoption org since 1979.' },
+            { name: 'Welfare of Stray Dogs (WSD)', phone: '022-28880033', type: 'NGO', icon: '🐩', city: 'Mumbai', color: 'border-purple-500', description: 'Mumbai-based stray dog welfare: rescue, neuter, vaccinate, adopt.' },
+            { name: 'People for Animals', phone: '011-23374647', type: 'NGO', icon: '🌿', city: 'Pan-India', color: 'border-green-400', description: 'Founded by Maneka Gandhi. 300+ shelters across India.' },
+            { name: 'Compassion Unlimited Plus Action (CUPA)', phone: '080-22947301', type: 'NGO', icon: '💛', city: 'Bengaluru', color: 'border-yellow-500', description: 'Bengaluru\'s premier animal rescue hospital and adoption center.' },
+            { name: 'India Emergency (General)', phone: '112', type: 'Emergency Services', icon: '🚨', city: 'Pan-India', color: 'border-red-500', description: 'All India Emergency Number. For immediate danger to life (humans and animals).' }
+        ];
+
+        // ---- AWARENESS TIPS ----
+        const TIPS = [
+            { icon: '🧤', text: 'Never handle wild animals with bare hands — always use thick leather or rubber gloves.' },
+            { icon: '🍎', text: 'Wild animals must NOT receive human food. Even fruit from your plate can harm them.' },
+            { icon: '🐣', text: 'Baby animals found alone aren\'t always abandoned. Wait 24 hours before assuming.' },
+            { icon: '💉', text: 'Vaccinate your pets! Regular Rabies and Parvovirus vaccines protect them AND you.' },
+            { icon: '📏', text: 'Keep 30+ meters from large wild animals. Even "tame-looking" ones can be unpredictable.' },
+            { icon: '🏥', text: 'Snake bite? Immobilize the limb and rush to hospital. Antivenom is FREE at govt. hospitals.' },
+            { icon: '🌊', text: 'Never swim in rivers or lakes known to have crocodiles — especially during monsoon.' },
+            { icon: '🐾', text: 'Report injured wildlife to your local Forest Department, not catch them yourself.' },
+            { icon: '🧼', text: 'Wash hands thoroughly after touching any animal — domestic or wild. Prevent zoonosis.' },
+            { icon: '🔦', text: 'In forests at night: make noise while walking to avoid surprising wildlife.' }
+        ];
+
+        // =====================================================================
+        // APPLICATION ENGINE
+        // =====================================================================
+        const $ = id => document.getElementById(id);
+        let model = null, selectedSymptoms = new Set(), currentSpecies = null, encPage = 0, camStream = null;
+
+        // ---- TOAST SYSTEM ----
+        function showToast(msg, type = 'info') {
+            const colors = { success: 'border-green-500', error: 'border-red-500', warning: 'border-amber-500', info: 'border-blue-500' };
+            const icons = { success: 'check-circle', error: 'x-circle', warning: 'alert-triangle', info: 'info' };
+            const t = document.createElement('div');
+            t.className = `glass px-5 py-4 rounded-2xl border-l-4 ${colors[type]} shadow-2xl flex gap-3 items-center text-sm toast-enter`;
+            t.innerHTML = `<i data-lucide="${icons[type]}" class="w-4 h-4 flex-shrink-0"></i><span class="font-medium">${msg}</span>`;
+            $('toast-container').appendChild(t);
+            lucide.createIcons({ nodes: [t] });
+            setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(120%)'; setTimeout(() => t.remove(), 400); }, 5000);
+        }
+
+        // ---- NAVBAR SCROLL EFFECT ----
+        window.addEventListener('scroll', () => {
+            const nav = $('navbar');
+            if (nav) {
+                if (window.scrollY > 60) { nav.classList.add('glass', 'shadow-2xl'); } else { nav.classList.remove('glass', 'shadow-2xl'); }
+            }
+        });
+
+        // ---- SCROLL REVEAL ----
+        const revealObserver = new IntersectionObserver(entries => {
+            entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); revealObserver.unobserve(e.target); } });
+        }, { threshold: 0.08 });
+        document.querySelectorAll('.section-reveal').forEach(el => revealObserver.observe(el));
+
+        // ---- THEME TOGGLE ----
+        let isDark = true;
+        if ($('theme-toggle')) {
+            $('theme-toggle').addEventListener('click', () => {
+                isDark = !isDark;
+                document.body.style.filter = isDark ? '' : 'invert(0.9) hue-rotate(180deg)';
+                $('theme-toggle').innerHTML = `<i data-lucide="${isDark ? 'sun' : 'moon'}" class="w-5 h-5"></i>`;
+                lucide.createIcons({ nodes: [$('theme-toggle')] });
+            });
+        }
+
+        // ---- PWA & INSTALL LOGIC ----
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            // Delay showing the banner for 30s as requested
+            setTimeout(() => {
+                if ($('install-banner')) $('install-banner').classList.remove('hidden');
+            }, 30000);
+        });
+
+        $('install-btn').addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') $('install-banner').classList.add('hidden');
+            deferredPrompt = null;
+        });
+
+        $('dismiss-install').addEventListener('click', () => $('install-banner').classList.add('hidden'));
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW failed', err));
+            });
+        }
+
+        // ---- LANGUAGE TOGGLE ----
+        let currentLang = 'EN';
+        $('lang-toggle').addEventListener('click', () => {
+            currentLang = currentLang === 'EN' ? 'HI' : 'EN';
+            $('lang-toggle').textContent = currentLang;
+            showToast(`Language switched to ${currentLang === 'EN' ? 'English' : 'Hindi (Placeholder)'}`, 'info');
+        });
+
+        // ---- TIPS CAROUSEL ----
+        function initTips() {
+            const dots = $('tip-dots');
+            if (!dots) return;
+            TIPS.forEach((_, i) => {
+                const d = document.createElement('button');
+                d.className = `h-1.5 rounded-full transition-all duration-300 ${i === 0 ? 'w-8 bg-amber-500' : 'w-2 bg-white/20'}`;
+                d.onclick = () => showTip(i);
+                dots.appendChild(d);
+            });
+            let idx = 0;
+            function showTip(i) {
+                idx = i;
+                if ($('tip-icon')) {
+                    $('tip-icon').style.opacity = '0'; $('tip-text').style.opacity = '0';
+                    setTimeout(() => {
+                        $('tip-icon').textContent = TIPS[i].icon;
+                        $('tip-text').textContent = TIPS[i].text;
+                        $('tip-icon').style.opacity = '1'; $('tip-text').style.opacity = '1';
+                    }, 350);
+                }
+                document.querySelectorAll('#tip-dots button').forEach((d, j) => {
+                    d.className = `h-1.5 rounded-full transition-all duration-300 ${j === i ? 'w-8 bg-amber-500' : 'w-2 bg-white/20'}`;
+                });
+            }
+            setInterval(() => showTip((idx + 1) % TIPS.length), 6000);
+        }
+
+        // ---- AI MODEL LOADING ----
+        let knn;
+        async function initAI() {
+            const steps = ['Loading TensorFlow.js...', 'Downloading MobileNet...', 'Loading KNN Engine...', 'Calibrating taxonomy...', 'System ready!'];
+            let pct = 10;
+            for (let i = 0; i < steps.length; i++) {
+                $('loader-status').textContent = steps[i];
+                pct += 18;
+                $('loader-bar').style.width = Math.min(pct, 95) + '%';
+                await new Promise(r => setTimeout(r, 100));
+            }
+            try {
+                model = await mobilenet.load();
+                knn = knnClassifier.create();
+                $('loader-bar').style.width = '100%';
+                setTimeout(() => {
+                    $('app-loader').style.opacity = '0';
+                    $('app-loader').style.transition = 'opacity 0.6s';
+                    setTimeout(() => $('app-loader').remove(), 600);
+                    lucide.createIcons();
+                    showToast('AI Neural Engine Ready — Offline Mode Active', 'success');
+                }, 500);
+            } catch (err) {
+                $('loader-status').textContent = 'Failed to load model.';
+                showToast('Failed to load AI model. Check internet for first-time setup.', 'error');
+            }
+        }
+
+        // ---- SPECIES PROFILE RESOLVER ----
+        function resolveSpecies(label) {
+            return TaxonomyResolver.resolve(label);
+        }
+
+        // ---- IMAGE UPLOAD & ANALYZE ----
+        function handleFile(file) {
+            if (!file || !file.type.startsWith('image/')) return showToast('Please select a valid image file.', 'warning');
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = new Image();
+                img.onload = () => analyzeImage(img, e.target.result);
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function analyzeImage(imgEl, dataUrl) {
+            $('result-placeholder').classList.add('hidden');
+            $('result-card').classList.add('hidden');
+            $('result-loading').classList.remove('hidden');
+            $('preview-img').src = dataUrl;
+
+            const steps = ['Scanning...', 'Analyzing...', 'Identifying...'];
+            let pct = 0;
+            for (let i = 0; i < steps.length; i++) {
+                $('analysis-step').textContent = steps[i];
+                pct += 33.3;
+                $('analysis-bar').style.width = pct + '%';
+                await new Promise(r => setTimeout(r, 150));
+            }
+
+            let species, conf, predictions = [];
+            let isCustom = false;
+
+            try {
+                // 1. Check KNN local model first
+                if (knn && knn.getNumClasses() > 0) {
+                    const logits = model.infer(imgEl, true);
+                    const kRes = await knn.predictClass(logits);
+                    if (kRes.confidences[kRes.label] > 0.6) {
+                        isCustom = true;
+                        conf = Math.round(kRes.confidences[kRes.label] * 100);
+                        species = TaxonomyResolver.resolve(kRes.label);
+                    }
+                }
+
+                // 2. Fallback to MobileNet
+                if (!isCustom) {
+                    predictions = await model.classify(imgEl);
+                    const top = predictions[0];
+                    species = TaxonomyResolver.resolve(top.className);
+                    conf = Math.round(top.probability * 100);
+                }
+
+                if (!species) {
+                    species = {
+                        id: 'unknown',
+                        species: 'Unidentified Species',
+                        emoji: '❓',
+                        category: 'Unknown',
+                        scientific_name: 'Incertae sedis',
+                        lifespan: 'Unknown',
+                        diet: 'Unknown',
+                        diet_detail: 'Unable to determine specific diet for this specimen.',
+                        habitat: 'Unknown',
+                        behavior: 'Information unavailable for this specific identification.',
+                        ecosystem_role: 'Niche biological importance.',
+                        conservation_status: 'DD',
+                        interesting_fact: 'Our AI is constantly learning. This species might be rare or outside our current elite-level dataset.',
+                        danger_level: 1,
+                        zoonotic_risk: 'Unknown - Exercise caution.',
+                        first_aid: 'Avoid contact; seek expert identification.'
+                    };
+                    conf = conf || 0;
+                }
+
+                currentSpecies = species;
+                addToHistory(species, conf, dataUrl);
+
+                $('result-loading').classList.add('hidden');
+                $('result-card').classList.remove('hidden');
+                $('result-card').classList.add('scanning');
+                setTimeout(() => $('result-card').classList.remove('scanning'), 1000);
+
+                $('result-emoji').textContent = species.emoji;
+                $('result-species').textContent = species.species;
+                $('result-scientific').textContent = species.scientific_name;
+            } catch (err) {
+                console.error(err);
+                showToast('Analysis encountered an error. Please try another photo.', 'error');
+                $('result-loading').classList.add('hidden');
+                $('result-placeholder').classList.remove('hidden');
+            }
+
+            const catColors = { Domestic: 'bg-green-500/30 text-green-400', Wild: 'bg-orange-500/30 text-orange-400', Bird: 'bg-blue-500/30 text-blue-400', Reptile: 'bg-yellow-500/30 text-yellow-400', Unknown: 'bg-white/10 text-white/50' };
+            $('result-category-badge').textContent = species.category;
+            $('result-category-badge').className = `text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-2 ${catColors[species.category] || catColors.Unknown}`;
+
+            $('confidence-pct').textContent = conf + '%';
+            $('confidence-bar').style.width = conf + '%';
+
+            $('alt-predictions').innerHTML = predictions.slice(1, 4).map(p => {
+                const s = TaxonomyResolver.resolve(p.className);
+                return `
+                <div class="flex items-center justify-between text-xs opacity-50 py-1.5 hover:opacity-100 transition-opacity">
+                    <span class="flex items-center gap-2"><span>${s.emoji}</span> ${s.species}</span>
+                    <span class="font-bold">${Math.round(p.probability * 100)}%</span>
+                </div>`;
+            }).join('');
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(pos => {
+                    const { latitude: lat, longitude: lon } = pos.coords;
+                    $('gps-badge').classList.remove('hidden');
+                    $('gps-text').textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                });
+            }
+            showToast(`Identified: ${species.species} (${conf}%)`, conf > 60 ? 'success' : 'warning');
+        }
+
+        // ---- CAMERA ----
+        $('camera-btn').addEventListener('click', async () => {
+            try {
+                camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                $('camera-feed').srcObject = camStream;
+                $('camera-viewfinder').classList.remove('hidden');
+                showToast('Camera active', 'info');
+            } catch (e) { showToast('Camera access denied. Check browser permissions.', 'error'); }
+        });
+        $('stop-camera-btn').addEventListener('click', stopCamera);
+        function stopCamera() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); } $('camera-viewfinder').classList.add('hidden'); }
+        $('capture-btn').addEventListener('click', () => {
+            const v = $('camera-feed');
+            const canvas = document.createElement('canvas');
+            canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+            canvas.getContext('2d').drawImage(v, 0, 0);
+            canvas.toBlob(blob => { handleFile(new File([blob], 'capture.jpg', { type: 'image/jpeg' })); stopCamera(); });
+        });
+
+        // ---- TEACH AI ----
+        $('teach-ai-btn').addEventListener('click', () => {
+            const label = prompt("Is this prediction wrong? Teach the AI the correct species name:");
+            if (label && label.trim().length > 0) {
+                const imgEl = $('preview-img');
+                const logits = model.infer(imgEl, true);
+                knn.addExample(logits, label.trim());
+                showToast(`AI trained locally! It will now recognize ${label.trim()}.`, 'success');
+            }
+        });
+
+        // ---- UPLOAD HANDLERS ----
+        $('file-input').addEventListener('change', e => handleFile(e.target.files[0]));
+        $('upload-btn').addEventListener('click', () => $('file-input').click());
+        const dz = $('drop-zone');
+        dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drop-active'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('drop-active'));
+        dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drop-active'); handleFile(e.dataTransfer.files[0]); });
+
+        $('view-profile-btn').addEventListener('click', () => { if (currentSpecies) showProfile(currentSpecies); });
+        $('retry-btn').addEventListener('click', () => { $('result-card').classList.add('hidden'); $('result-placeholder').classList.remove('hidden'); $('file-input').value = ''; currentSpecies = null; });
+
+        // ---- LOCATION ----
+        $('location-btn').addEventListener('click', () => {
+            if (!navigator.geolocation) return showToast('Geolocation not supported', 'warning');
+            navigator.geolocation.getCurrentPosition(pos => {
+                const { latitude: lat, longitude: lon } = pos.coords;
+                $('location-status').textContent = `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+                showToast(`Location captured: ${lat.toFixed(4)}, ${lon.toFixed(4)}`, 'success');
+            }, () => showToast('Location access denied', 'error'));
+        });
+
+        // ---- EXPORT ----
+        $('export-btn').addEventListener('click', async () => {
+            if (!currentSpecies) return;
+            showToast('Generating export...', 'info');
+            try {
+                const canvas = await html2canvas($('result-card'), { backgroundColor: '#1a2e1a' });
+                const a = document.createElement('a');
+                a.download = `WildCare_${currentSpecies.species}.png`;
+                a.href = canvas.toDataURL();
+                a.click();
+                showToast('Image saved!', 'success');
+            } catch { showToast('Export failed', 'error'); }
+        });
+
+        // ---- SHARE ----
+        $('share-btn').addEventListener('click', async () => {
+            if (!navigator.share || !currentSpecies) { showToast('Share not supported on this browser', 'warning'); return; }
+            try {
+                await navigator.share({ title: 'WildCare AI', text: `I identified a ${currentSpecies.species} using WildCare AI!`, url: window.location.href });
+            } catch { }
+        });
+
+        // ---- ANIMAL PROFILE ----
+        function showProfile(s) {
+            const overlay = $('profile-overlay');
+            const dangerFlames = Array(5).fill(0).map((_, i) => `<span class="${i < s.danger_level ? 'opacity-100 text-orange-500' : 'opacity-20'}">🔥</span>`).join('');
+            const csBadge = { LC: 'bg-green-500/20 text-green-400', VU: 'bg-yellow-500/20 text-yellow-400', EN: 'bg-orange-500/20 text-orange-400', CR: 'bg-red-500/20 text-red-400', DD: 'bg-gray-500/20 text-gray-400' };
+            $('profile-content').innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+      <div class="glass rounded-3xl p-6 md:p-10 text-center relative overflow-hidden group">
+        <div class="text-[120px] md:text-[160px] leading-none group-hover:scale-105 transition-transform duration-700">${s.emoji}</div>
+        <div class="absolute bottom-4 left-6 right-6 text-left">
+          <span class="text-[10px] font-black uppercase tracking-widest opacity-40">${s.category}</span>
+          <h2 class="text-3xl md:text-4xl font-heading font-black">${s.species}</h2>
+          <p class="text-xs italic opacity-50">${s.scientific_name}</p>
+        </div>
+      </div>
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="glass p-4 rounded-2xl"><p class="text-[10px] opacity-40 uppercase font-bold mb-1">Lifespan</p><p class="font-bold text-sm">${s.lifespan}</p></div>
+          <div class="glass p-4 rounded-2xl"><p class="text-[10px] opacity-40 uppercase font-bold mb-1">Conservation</p><p class="font-bold text-sm">${s.conservation_status}</p></div>
+          <div class="glass p-4 rounded-2xl col-span-2"><p class="text-[10px] opacity-40 uppercase font-bold mb-1">Natural Habitat</p><p class="font-bold text-sm leading-tight">${s.habitat}</p></div>
+        </div>
+        <div class="glass p-4 rounded-2xl border border-amber-500/10">
+          <p class="text-[10px] opacity-40 uppercase font-bold mb-2 flex items-center gap-2"><i data-lucide="utensils" class="w-3 h-3 text-amber-500"></i> Diet & Food Requirements</p>
+          <p class="text-sm font-bold text-amber-100 mb-1">${s.diet}</p>
+          <p class="text-xs opacity-70 leading-relaxed">${s.diet_detail || 'Opportunistic feeder. Specific requirements vary by environment.'}</p>
+        </div>
+        <div class="glass p-4 rounded-2xl flex items-center justify-between">
+          <span class="font-bold text-xs uppercase tracking-wider opacity-60">Danger Level</span><span class="text-xl">${dangerFlames}</span>
+        </div>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mb-8">
+      <div class="glass p-6 rounded-2xl"><h4 class="font-bold mb-2 flex items-center gap-2 text-sm"><span>🧠</span> Detailed Behavior</h4><p class="text-xs opacity-70 leading-relaxed">${s.behavior}</p></div>
+      <div class="glass p-6 rounded-2xl"><h4 class="font-bold mb-2 flex items-center gap-2 text-sm"><span>🌍</span> Ecosystem Impact</h4><p class="text-xs opacity-70 leading-relaxed">${s.ecosystem_role}</p></div>
+      <div class="glass-amber p-6 rounded-2xl"><h4 class="font-bold mb-2 flex items-center gap-2 text-amber-400 text-sm"><span>💡</span> Deep Insight</h4><p class="text-xs opacity-80 leading-relaxed">${s.interesting_fact}</p></div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+      <div class="glass p-6 rounded-2xl border border-orange-500/20"><h4 class="font-bold mb-2 text-orange-400 flex items-center gap-2 text-sm"><span>⚠️</span> Zoonotic Health Risk</h4><p class="text-[11px] opacity-70 leading-relaxed">${s.zoonotic_risk}</p></div>
+      <div class="glass p-6 rounded-2xl border border-green-500/20"><h4 class="font-bold mb-2 text-green-400 flex items-center gap-2 text-sm"><span>🩹</span> Proactive First Aid</h4><p class="text-[11px] opacity-70 leading-relaxed">${s.first_aid}</p></div>
+    </div>
+`;
+            overlay.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            lucide.createIcons();
+        }
+        $('close-profile-btn').addEventListener('click', () => { $('profile-overlay').classList.add('hidden'); document.body.style.overflow = ''; });
+        $('profile-overlay').addEventListener('click', e => { if (e.target === $('profile-overlay')) { $('profile-overlay').classList.add('hidden'); document.body.style.overflow = ''; } });
+
+        // ---- HEALTH MODULE ----
+        function initHealth() {
+            $('symptom-grid').innerHTML = SYMPTOMS.map(s => `
+    <button data-id="${s.id}" class="symptom-btn glass p-4 rounded-2xl text-xs font-bold text-left border border-white/5 hover:bg-white/8 transition-all flex items-center gap-2">
+      <i data-lucide="${s.icon}" class="w-4 h-4 text-amber-500 flex-shrink-0"></i>${s.label}
+    </button>`).join('');
+            lucide.createIcons({ nodes: [$('symptom-grid')] });
+
+            $('symptom-grid').addEventListener('click', e => {
+                const btn = e.target.closest('.symptom-btn');
+                if (!btn) return;
+                const id = btn.dataset.id;
+                selectedSymptoms.has(id) ? selectedSymptoms.delete(id) : selectedSymptoms.add(id);
+                btn.classList.toggle('selected', selectedSymptoms.has(id));
+                $('analyze-btn').disabled = selectedSymptoms.size === 0;
+            });
+
+            $('clear-symptoms-btn').addEventListener('click', () => {
+                selectedSymptoms.clear();
+                document.querySelectorAll('.symptom-btn').forEach(b => b.classList.remove('selected'));
+                $('analyze-btn').disabled = true;
+                $('health-results').classList.add('hidden');
+                $('health-placeholder').classList.remove('hidden');
+            });
+
+            $('analyze-btn').addEventListener('click', performHealthAnalysis);
+        }
+
+        async function performHealthAnalysis() {
+            const btn = $('analyze-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="flex items-center gap-2 justify-center"><div class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Analyzing...</span>';
+            await new Promise(r => setTimeout(r, 1800));
+
+            const syms = [...selectedSymptoms];
+            let level = 'low';
+            for (const r of ['critical', 'high', 'medium', 'low']) {
+                if (syms.some(s => RISK_ENGINE[r].symptoms.includes(s))) { level = r; break; }
+            }
+            const risk = RISK_ENGINE[level];
+
+            $('health-placeholder').classList.add('hidden');
+            $('health-results').classList.remove('hidden');
+            $('health-results').innerHTML = `
+    <div class="text-center mb-6">
+      <div class="inline-block px-6 py-3 rounded-2xl ${risk.bg} border ${risk.border} mb-3">
+        <p class="text-xs opacity-50 font-bold uppercase">Risk Level</p>
+        <p class="text-2xl font-heading font-black ${risk.color}">${risk.label}</p>
+      </div>
+      <p class="text-sm font-bold opacity-80">${risk.urgency}</p>
+    </div>
+    <div class="space-y-4">
+      <div class="glass p-4 rounded-xl text-sm">
+        <p class="font-bold mb-2 flex items-center gap-2"><i data-lucide="clipboard-list" class="w-4 h-4 text-amber-500"></i> Recommendation</p>
+        <p class="opacity-70 leading-relaxed">${risk.recommendation}</p>
+      </div>
+      <div class="glass p-4 rounded-xl text-sm">
+        <p class="font-bold mb-2">Selected Symptoms (${syms.length})</p>
+        <div class="flex flex-wrap gap-2">${syms.map(id => `<span class="bg-amber-500/20 text-amber-400 px-2 py-1 rounded-lg text-xs font-bold">${SYMPTOMS.find(s => s.id === id)?.label || id}</span>`).join('')}</div>
+      </div>
+      ${level === 'critical' ? '<div class="bg-red-500/10 border border-red-500/30 p-4 rounded-xl text-red-400 text-sm font-bold animate-pulse">🚨 EMERGENCY: Call 1926 or 112 immediately!</div>' : ''}
+    </div>`;
+            lucide.createIcons({ nodes: [$('health-results')] });
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="brain-circuit" class="w-5 h-5"></i> Analyze Health Risk';
+            lucide.createIcons({ nodes: [btn] });
+        }
+
+        // ---- ENCYCLOPEDIA ----
+        function initEncyclopedia() {
+            const all = [...SPECIES_DB];
+            let filtered = all, page = 0;
+            const PER_PAGE = 20;
+
+            function render() {
+                const slice = filtered.slice(0, (page + 1) * PER_PAGE);
+                $('enc-grid').innerHTML = slice.map(s => `
+      <div onclick="showProfile(${JSON.stringify(s).replace(/"/g, '&quot;')})" class="glass p-5 rounded-3xl border border-white/5 hover:border-amber-500/40 transition-all cursor-pointer group text-center hover:scale-105">
+        <div class="text-5xl mb-3 group-hover:scale-110 transition-transform duration-300">${s.emoji}</div>
+        <h3 class="font-bold text-sm mb-1 leading-tight">${s.species}</h3>
+        <p class="text-[10px] opacity-40 font-bold uppercase">${s.category}</p>
+        <div class="flex gap-0.5 justify-center mt-2">${Array(5).fill(0).map((_, i) => `<span class="text-[8px] ${i < s.danger_level ? 'text-orange-500' : 'text-white/10'}">●</span>`).join('')}</div>
+      </div>`).join('');
+                $('enc-load-more').classList.toggle('hidden', slice.length >= filtered.length);
+            }
+
+            render();
+            $('enc-load-more').addEventListener('click', () => { page++; render(); });
+
+            $('enc-search').addEventListener('input', e => {
+                const t = e.target.value.toLowerCase();
+                filtered = all.filter(s => s.species.toLowerCase().includes(t) || s.scientific_name.toLowerCase().includes(t) || s.habitat.toLowerCase().includes(t) || s.category.toLowerCase().includes(t));
+                page = 0; render();
+            });
+
+            document.querySelectorAll('.enc-filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.enc-filter-btn').forEach(b => { b.classList.remove('bg-amber-500', 'text-forest'); b.classList.add('glass'); });
+                    btn.classList.add('bg-amber-500', 'text-forest'); btn.classList.remove('glass');
+                    filtered = btn.dataset.filter === 'all' ? all : all.filter(s => s.category.includes(btn.dataset.filter));
+                    page = 0; render();
+                });
+            });
+        }
+
+        // ---- CONTACTS ----
+        function initContacts() {
+            function render(list) {
+                $('contact-grid').innerHTML = list.map(c => `
+      <div class="glass p-6 rounded-3xl border-l-4 ${c.color} hover:scale-[1.02] transition-all group">
+        <div class="flex justify-between items-start mb-4">
+          <span class="text-3xl">${c.icon}</span>
+          <span class="text-[10px] font-black uppercase glass px-2 py-1 rounded-lg opacity-60">${c.type}</span>
+        </div>
+        <h3 class="font-bold text-base mb-1">${c.name}</h3>
+        <p class="text-xs opacity-50 mb-4 leading-relaxed">${c.description}</p>
+        <div class="flex items-center justify-between">
+          <a href="tel:${c.phone}" class="text-amber-500 font-black text-sm hover:underline">${c.phone}</a>
+          <button onclick="navigator.clipboard.writeText('${c.phone}').then(()=>showToast('Copied!','success'))" class="glass p-2 rounded-lg hover:bg-white/10 transition-colors" title="Copy number">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>`).join('');
+                lucide.createIcons({ nodes: [$('contact-grid')] });
+            }
+            render(EXPERT_CONTACTS);
+            $('contact-search').addEventListener('input', e => {
+                const t = e.target.value.toLowerCase();
+                render(EXPERT_CONTACTS.filter(c => c.name.toLowerCase().includes(t) || c.type.toLowerCase().includes(t) || c.city.toLowerCase().includes(t)));
+            });
+        }
+
+        // ---- SCAN HISTORY LOGIC ----
+        let HISTORY = JSON.parse(localStorage.getItem('wildcare_history') || '[]');
+        function addToHistory(species, conf, img) {
+            const item = { id: Date.now(), species: species.species, emoji: species.emoji, conf, img, date: new Date().toLocaleDateString() };
+            HISTORY.unshift(item);
+            if (HISTORY.length > 10) HISTORY.pop();
+            localStorage.setItem('wildcare_history', JSON.stringify(HISTORY));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const container = $('history-list');
+            const section = $('history-section');
+            if (!container || !section) return;
+            if (HISTORY.length === 0) { section.classList.add('hidden'); return; }
+            section.classList.remove('hidden');
+
+            container.innerHTML = HISTORY.map(item => `
+                <div class="history-card glass p-3 rounded-2xl flex-shrink-0 w-40 hover:bg-white/10 transition-all cursor-pointer group" onclick="loadHistoryItem(${item.id})">
+                    <div class="relative aspect-square rounded-xl overflow-hidden mb-3">
+                        <img src="${item.img}" class="w-full h-full object-cover">
+                        <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <span class="text-xs font-black uppercase">View</span>
+                        </div>
+                        <div class="absolute top-1 right-1 bg-amber-500 text-forest text-[9px] font-black px-1.5 py-0.5 rounded shadow-lg">${item.conf}%</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-lg">${item.emoji}</span>
+                        <div class="truncate">
+                            <p class="text-[11px] font-bold truncate">${item.species}</p>
+                            <p class="text-[9px] opacity-40">${item.date}</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function loadHistoryItem(id) {
+            const item = HISTORY.find(h => h.id === id);
+            if (!item) return;
+            const img = new Image();
+            img.onload = () => analyzeImage(img, item.img);
+            img.src = item.img;
+            showToast(`Loading: ${item.species}`, 'info');
+            document.getElementById('identify').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        let clearHistoryPending = false;
+        $('clear-history-btn').addEventListener('click', () => {
+            if (!clearHistoryPending) {
+                clearHistoryPending = true;
+                showToast('Tap again to confirm clearing history', 'warning');
+                $('clear-history-btn').textContent = '⚠️ Confirm Clear?';
+                setTimeout(() => {
+                    clearHistoryPending = false;
+                    $('clear-history-btn').innerHTML = '🗑️ Clear History';
+                }, 3000);
+            } else {
+                clearHistoryPending = false;
+                HISTORY = [];
+                localStorage.removeItem('wildcare_history');
+                renderHistory();
+                $('clear-history-btn').innerHTML = '🗑️ Clear History';
+                showToast('History cleared successfully', 'success');
+            }
+        });
+
+        // ---- ELITE VISUALS: PARTICLES ----
+        function initParticles() {
+            const container = $('particles-container');
+            if (!container) return;
+            const count = 30;
+            for (let i = 0; i < count; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                const size = Math.random() * 3 + 1;
+                const left = Math.random() * 100;
+                const duration = Math.random() * 10 + 10;
+                const delay = Math.random() * 20;
+                const drift = (Math.random() - 0.5) * 60;
+
+                p.style.width = `${size}px`; p.style.height = `${size}px`;
+                p.style.left = `${left}%`; p.style.top = `${Math.random() * 100}%`;
+                p.style.setProperty('--duration', `${duration}s`);
+                p.style.setProperty('--drift', `${drift}px`);
+                p.style.animationDelay = `-${delay}s`;
+                container.appendChild(p);
+            }
+        }
+
+
+        // ---- THEME & LANG TOGGLE ----
+        function initTheme() {
+            const isLight = localStorage.getItem('wildcare_light_mode') === 'true';
+            if (isLight) document.body.classList.add('light-mode');
+
+            const icon = document.getElementById('theme-icon');
+            if (icon) icon.setAttribute('data-lucide', isLight ? 'moon' : 'sun');
+
+            $('theme-toggle').addEventListener('click', () => {
+                const isNowLight = document.body.classList.toggle('light-mode');
+                localStorage.setItem('wildcare_light_mode', isNowLight);
+                if (icon) icon.setAttribute('data-lucide', isNowLight ? 'moon' : 'sun');
+                lucide.createIcons();
+            });
+
+            $('lang-toggle').addEventListener('click', (e) => {
+                const isHi = e.target.textContent === 'HI';
+                e.target.textContent = isHi ? 'EN' : 'HI';
+                showToast(isHi ? 'Switched to English' : 'Language update coming soon!', 'info');
+            });
+        }
+
+        // ---- BOOTSTRAP ----
+        initTheme();
+        initParticles();
+        renderHistory();
+        initTips();
+        initHealth();
+        initEncyclopedia();
+        initContacts();
+        initAI();
+    </script>
+</body>
+
+</html>

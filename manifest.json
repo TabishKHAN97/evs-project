@@ -1,0 +1,17 @@
+{
+  "name": "WildCare AI",
+  "short_name": "WildCare",
+  "description": "AI-powered animal health awareness and identification.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d1f0d",
+  "theme_color": "#1a2e1a",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3222/3222272.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
